@@ -205,8 +205,8 @@ export const LmsPage: React.FC = () => {
                     )}
                 </div>
             ) : (
-                // Bookcase: each course is a book standing on the shelf
-                <div className="rounded-3xl border border-stone-200/80 dark:border-stone-800 bg-gradient-to-b from-amber-50/70 to-stone-100/80 dark:from-stone-900/70 dark:to-stone-950/70 shadow-inner px-1 sm:px-3 pt-2">
+                // Bookshelf: each course is a book standing on the board
+                <div className="rounded-3xl border-2 border-b-4 border-[#E5E5E5] bg-white px-1 pt-2 dark:border-slate-700 dark:bg-slate-900 sm:px-3">
                     <div className="flex flex-wrap">
                         <AnimatePresence>
                             {filteredCourses.map((course, index) => (
