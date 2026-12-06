@@ -6,17 +6,18 @@ import { useLmsStore } from '@/store/lmsStore';
 import { useLmsReaderStore } from '@/store/lmsReaderStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { cn } from '@/components/ui/Button';
-import { shadeHex } from '@/utils/colorUtils';
+import { DuoColor, duoFor } from '@/utils/duoColors';
 import { celebrate } from '@/utils/celebrate';
 import { stripHtml } from '@/utils/htmlUtils';
 import { playLevelUp, playPageTurn, resumeAudio, triggerConfetti } from '@/utils/soundEffects';
 import { BookPage } from './BookPage';
 import { BookContents } from './BookContents';
+import { BookMap } from './BookMap';
 import { LessonFormModal } from './LessonFormModal';
-import { PAGE_HEIGHT_CLASS, PAPER_CLASS } from './bookStyles';
+import { PAGE_HEIGHT_CLASS } from './bookStyles';
 import {
-    ArrowLeft, ChevronLeft, ChevronRight, Pencil, Trash2, Plus, ListOrdered,
-    Bookmark, BookmarkCheck, Volume2, VolumeX, X, BookOpen, Sparkles,
+    ArrowLeft, ChevronLeft, ChevronRight, Pencil, Trash2, Plus, LayoutGrid,
+    Bookmark, BookmarkCheck, Volume2, VolumeX, Sparkles,
 } from 'lucide-react';
 
 interface BookReaderProps {
@@ -27,6 +28,8 @@ interface BookReaderProps {
     onDeleteCourse: (course: Course) => void;
     focusLessonId?: string | null;
 }
+
+type View = 'map' | 'page';
 
 interface Turn {
     fromId: string;
@@ -42,7 +45,7 @@ const INTRO_FLIP_MS = 1100;
 /** Shadow that sweeps across a page while another one lifts over it (or lands on it). */
 const Shade: React.FC<{ gradient: string; from: number; to: number }> = ({ gradient, from, to }) => (
     <motion.div
-        className="pointer-events-none absolute inset-0 z-30 rounded-xl lg:rounded-l-sm"
+        className="pointer-events-none absolute inset-0 z-30 rounded-2xl"
         style={{ background: gradient }}
         initial={{ opacity: from }}
         animate={{ opacity: to }}
@@ -51,41 +54,34 @@ const Shade: React.FC<{ gradient: string; from: number; to: number }> = ({ gradi
 );
 
 /** The front cover, as it appears on the shelf — used for the opening animation. */
-const CoverArt: React.FC<{ course: Course; accent: string }> = ({ course, accent }) => (
+const CoverArt: React.FC<{ course: Course; duo: DuoColor }> = ({ course, duo }) => (
     <div
-        className="absolute inset-0 overflow-hidden rounded-xl text-white lg:rounded-l-sm"
-        style={{
-            background: `linear-gradient(145deg, ${shadeHex(accent, 18)} 0%, ${accent} 45%, ${shadeHex(accent, -38)} 100%)`,
-            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)',
-        }}
+        className="absolute inset-0 overflow-hidden rounded-2xl border-b-[10px]"
+        style={{ backgroundColor: duo.base, borderColor: duo.shade, color: duo.onBase }}
     >
-        <div
-            className="absolute inset-y-0 left-0 w-6"
-            style={{ background: 'linear-gradient(90deg, rgba(0,0,0,0.4), rgba(0,0,0,0.06) 55%, rgba(255,255,255,0.2) 78%, rgba(0,0,0,0.14))' }}
-        />
-        <div
-            className="absolute inset-0 opacity-[0.12]"
-            style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '14px 14px' }}
-        />
-        <div className="relative flex h-full flex-col items-center justify-center gap-4 px-10 text-center">
+        <div className="absolute inset-y-0 left-0 w-6" style={{ backgroundColor: duo.shade, boxShadow: 'inset -2px 0 0 rgba(255,255,255,0.28)' }} />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/15" />
+        <div className="pointer-events-none absolute -bottom-20 left-8 h-48 w-48 rounded-full bg-black/10" />
+        <div className="relative flex h-full flex-col items-center justify-center gap-5 px-10 text-center">
             {course.category && (
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.3em] text-white/75">{course.category}</p>
+                <span className="rounded-full bg-black/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em]">{course.category}</span>
             )}
-            <span className="text-6xl drop-shadow-md">{course.emoji || '📚'}</span>
-            <div className="w-full border-y border-amber-200/60 py-4">
-                <h2 className="line-clamp-4 font-serif text-3xl font-black leading-tight drop-shadow">{course.title}</h2>
-            </div>
+            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl" style={{ boxShadow: '0 5px 0 rgba(0,0,0,0.14)' }}>
+                {course.emoji || '📚'}
+            </span>
+            <h2 className="line-clamp-4 text-3xl font-black leading-tight">{course.title}</h2>
         </div>
     </div>
 );
 
-/** Inside of the cover: patterned endpaper in the book's colour. */
-const EndPaper: React.FC<{ accent: string }> = ({ accent }) => (
+/** Inside of the cover: a soft dotted endpaper in the book's colour. */
+const EndPaper: React.FC<{ duo: DuoColor }> = ({ duo }) => (
     <div
-        className="absolute inset-0 rounded-xl lg:rounded-r-sm"
+        className="absolute inset-0 rounded-2xl"
         style={{
-            background: `repeating-linear-gradient(45deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 14px), linear-gradient(135deg, ${shadeHex(accent, 72)}, ${shadeHex(accent, 55)})`,
-            boxShadow: 'inset -14px 0 24px -10px rgba(0,0,0,0.25)',
+            backgroundColor: duo.soft,
+            backgroundImage: `radial-gradient(circle, ${duo.base}55 2px, transparent 2px)`,
+            backgroundSize: '22px 22px',
         }}
     />
 );
@@ -95,7 +91,7 @@ const EndPaper: React.FC<{ accent: string }> = ({ accent }) => (
  * The two faces are swapped by angle (rather than via backface-visibility, which some browsers
  * get wrong for nested transforms): the front shows until edge-on, the endpaper after that.
  */
-const CoverLeaf: React.FC<{ course: Course; accent: string; onSkip: () => void }> = ({ course, accent, onSkip }) => {
+const CoverLeaf: React.FC<{ course: Course; duo: DuoColor; onSkip: () => void }> = ({ course, duo, onSkip }) => {
     const angle = useMotionValue(0);
     const [pastSpine, setPastSpine] = useState(false);
 
@@ -121,75 +117,70 @@ const CoverLeaf: React.FC<{ course: Course; accent: string; onSkip: () => void }
             aria-hidden
         >
             <div className={cn('absolute inset-0', pastSpine && 'invisible')}>
-                <CoverArt course={course} accent={accent} />
+                <CoverArt course={course} duo={duo} />
             </div>
             {/* Mirrored once more so it reads correctly after the leaf has turned over */}
             <div className={cn('absolute inset-0', !pastSpine && 'invisible')} style={{ transform: 'scaleX(-1)' }}>
-                <EndPaper accent={accent} />
+                <EndPaper duo={duo} />
             </div>
         </motion.div>
     );
 };
 
-interface PageProgressProps {
-    page: number;
+interface ProgressProps {
+    label: React.ReactNode;
+    right: string;
+    current: number;
     total: number;
-    completed: number;
-    bookmarkPage: number;
-    onSeek: (index: number) => void;
+    /** 0–1 fill. */
+    ratio: number;
+    bookmarkRatio?: number | null;
+    ariaLabel: string;
+    /** Click the bar to jump (0–1 across its width). */
+    onSeek?: (ratio: number) => void;
 }
 
-/** "Page 3 of 20" + a bar you can click to jump around, with a flag where the bookmark is. */
-const PageProgress: React.FC<PageProgressProps> = ({ page, total, completed, bookmarkPage, onSeek }) => {
-    const position = total > 0 ? (page / total) * 100 : 0;
-    const completion = total > 0 ? Math.round((completed / total) * 100) : 0;
-
-    return (
-        <div className="text-white">
-            <div className="mb-1 flex items-end justify-between gap-3 text-[11px] font-extrabold uppercase tracking-widest">
-                <span aria-live="polite">
-                    {total > 0 ? (
-                        <>Page <span className="text-lg tracking-normal">{page}</span> of {total}</>
-                    ) : (
-                        'No pages yet'
-                    )}
-                </span>
-                <span className="text-white/70">{completed} completed · {completion}%</span>
-            </div>
+/** Chunky progress bar for the top of the book: "Page 3 of 20" or "5 of 20 done", with a flag at the bookmark. */
+const BookProgress: React.FC<ProgressProps> = ({ label, right, current, total, ratio, bookmarkRatio, ariaLabel, onSeek }) => (
+    <div>
+        <div className="mb-1 flex items-end justify-between gap-3 text-[11px] font-extrabold uppercase tracking-widest">
+            <span aria-live="polite">{label}</span>
+            <span className="opacity-80">{right}</span>
+        </div>
+        <div
+            className={cn('relative py-2', onSeek && total > 0 && 'cursor-pointer')}
+            onClick={(e) => {
+                if (!onSeek || total === 0) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                onSeek((e.clientX - rect.left) / rect.width);
+            }}
+            title={onSeek && total > 0 ? 'Click to jump to a page' : undefined}
+        >
             <div
-                className={cn('relative py-2', total > 0 && 'cursor-pointer')}
-                onClick={(e) => {
-                    if (total === 0) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const ratio = (e.clientX - rect.left) / rect.width;
-                    onSeek(Math.min(total - 1, Math.max(0, Math.floor(ratio * total))));
-                }}
-                title={total > 0 ? 'Click to jump to a page' : undefined}
+                className="relative h-4 rounded-full bg-black/20"
+                role="progressbar"
+                aria-label={ariaLabel}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={current}
             >
                 <div
-                    className="relative h-3 rounded-full bg-black/30 shadow-inner"
-                    role="progressbar"
-                    aria-label="Page progress"
-                    aria-valuemin={0}
-                    aria-valuemax={total}
-                    aria-valuenow={page}
+                    className="absolute inset-y-0 left-0 rounded-full bg-white transition-[width] duration-700"
+                    style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%`, minWidth: ratio > 0 ? 16 : 0 }}
                 >
-                    <div
-                        className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-amber-200 to-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.55)] transition-[width] duration-700"
-                        style={{ width: `${position}%` }}
-                    />
-                    {bookmarkPage > 0 && total > 0 && (
-                        <Bookmark
-                            className="absolute -top-2.5 h-4 w-4 -translate-x-1/2 fill-red-500 text-red-600 drop-shadow"
-                            style={{ left: `${(bookmarkPage / total) * 100}%` }}
-                            aria-label={`Bookmark at page ${bookmarkPage}`}
-                        />
-                    )}
+                    <span className="absolute left-2 right-2 top-[3px] h-[3px] rounded-full bg-black/10" />
                 </div>
+                {bookmarkRatio != null && total > 0 && (
+                    <Bookmark
+                        className="absolute -top-3 h-4 w-4 -translate-x-1/2 fill-[#FF4B4B] text-[#EA2B2B] drop-shadow"
+                        style={{ left: `${bookmarkRatio * 100}%` }}
+                        aria-label="Bookmark"
+                    />
+                )}
             </div>
         </div>
-    );
-};
+    </div>
+);
 
 export const BookReader: React.FC<BookReaderProps> = ({
     course, lessons, onBack, onEditCourse, onDeleteCourse, focusLessonId,
@@ -205,13 +196,13 @@ export const BookReader: React.FC<BookReaderProps> = ({
     // Deliberately a reader setting rather than the OS "reduce motion" flag: the turning pages are the
     // point of this view, and the rest of the app doesn't follow that flag either.
     const reduceMotion = !pageEffects;
-    const accent = course.color || '#8b5cf6';
+    const duo = duoFor(course.color);
 
     const sorted = useMemo(() => [...lessons].sort((a, b) => a.order - b.order), [lessons]);
     const total = sorted.length;
     const completed = sorted.filter(l => l.status === 'completed').length;
 
-    // Where to open: a lesson asked for explicitly → the bookmark → where it was left → page 1
+    // Where to open on a page: a lesson asked for explicitly → the bookmark → where it was left → page 1
     const resolveStart = (): string | null => {
         const exists = (id?: string | null) => !!id && sorted.some(l => l.id === id);
         if (exists(focusLessonId)) return focusLessonId as string;
@@ -221,10 +212,10 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
 
     const [activeId, setActiveId] = useState<string | null>(resolveStart);
+    // A book opens on its map — unless something asked for one particular lesson
+    const [view, setView] = useState<View>(() => (focusLessonId ? 'page' : 'map'));
     const [turn, setTurn] = useState<Turn | null>(null);
     const [intro, setIntro] = useState(() => !reduceMotion);
-    const [leftVisible, setLeftVisible] = useState(() => reduceMotion);
-    const [contentsOpen, setContentsOpen] = useState(false);
     const [isLessonModalOpen, setLessonModalOpen] = useState(false);
     const [lessonToEdit, setLessonToEdit] = useState<Lesson | null>(null);
 
@@ -240,6 +231,15 @@ export const BookReader: React.FC<BookReaderProps> = ({
     const bookmarkIndex = bookmarkId ? sorted.findIndex(l => l.id === bookmarkId) : -1;
     const lessonById = useMemo(() => new Map(sorted.map(l => [l.id, l])), [sorted]);
 
+    // Where "Continue" leads from the map: the bookmark, else where it was left, else the first unfinished lesson
+    const continueFromBookmark = bookmarkIndex >= 0;
+    const continueId = useMemo(() => {
+        const has = (id?: string | null) => !!id && lessonById.has(id);
+        if (has(bookmarkId)) return bookmarkId as string;
+        if (has(lastReadId)) return lastReadId;
+        return (sorted.find(l => l.status !== 'completed') ?? sorted[0])?.id ?? null;
+    }, [bookmarkId, lastReadId, lessonById, sorted]);
+
     // Keep following the same lesson if the list changes underneath us (reorder, delete, late data load)
     useEffect(() => {
         if (foundIndex >= 0) {
@@ -249,23 +249,21 @@ export const BookReader: React.FC<BookReaderProps> = ({
         }
     }, [foundIndex, total, sorted]);
 
-    // Remember where the book was left open
+    // A page needs a lesson: if the last one was deleted, fall back to the (empty) map
     useEffect(() => {
-        if (activeLesson) setLastRead(course.id, activeLesson.id);
-    }, [activeLesson?.id, course.id, setLastRead]);
+        if (total === 0 && view === 'page') setView('map');
+    }, [total, view]);
 
-    // Cover-opening intro: reveal the contents page as the cover lands, then clear the cover away
+    // Remember where the book was left open — only once you're actually reading a page
     useEffect(() => {
-        if (!intro) {
-            setLeftVisible(true);
-            return;
-        }
-        const reveal = window.setTimeout(() => setLeftVisible(true), (INTRO_FLIP_MS + 150) * 1.05);
+        if (view === 'page' && activeLesson) setLastRead(course.id, activeLesson.id);
+    }, [view, activeLesson?.id, course.id, setLastRead]);
+
+    // Cover-opening intro: clear the cover away once it has swung open
+    useEffect(() => {
+        if (!intro) return undefined;
         const clear = window.setTimeout(() => setIntro(false), INTRO_FLIP_MS + 600);
-        return () => {
-            window.clearTimeout(reveal);
-            window.clearTimeout(clear);
-        };
+        return () => window.clearTimeout(clear);
     }, [intro]);
 
     useEffect(() => () => window.clearTimeout(turnTimer.current), []);
@@ -275,11 +273,12 @@ export const BookReader: React.FC<BookReaderProps> = ({
         rootRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // After adding a lesson from the book, jump to the new last page
+    // After adding a lesson from the book, take the reader to the new last page
     useEffect(() => {
         if (addingRef.current && total > addingRef.current.count) {
             addingRef.current = null;
-            turnTo(sorted[total - 1].id);
+            const newest = sorted[total - 1].id;
+            if (view === 'page') turnTo(newest);
         }
     }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -287,7 +286,19 @@ export const BookReader: React.FC<BookReaderProps> = ({
         if (!isLessonModalOpen) addingRef.current = null;
     }, [isLessonModalOpen]);
 
-    // ── Page turning ────────────────────────────────────────────────────────────
+    // ── Navigation: map ⇄ page, and turning pages ──────────────────────────────
+    const openPage = (lessonId: string) => {
+        if (!lessonById.has(lessonId)) return;
+        if (soundEnabled) {
+            resumeAudio();
+            playPageTurn();
+        }
+        setActiveId(lessonId);
+        setView('page');
+    };
+
+    const goMap = () => setView('map');
+
     const finishTurn = () => {
         window.clearTimeout(turnTimer.current);
         const current = turnRef.current;
@@ -360,22 +371,22 @@ export const BookReader: React.FC<BookReaderProps> = ({
         return finishesBook;
     };
 
-    /** Contents page tick: complete ↔ incomplete. */
+    /** The ✓ / ✗ box: complete ↔ not done. */
     const toggleComplete = (lesson: Lesson) =>
         changeStatus(lesson, lesson.status === 'completed' ? 'not_started' : 'completed');
 
-    /** Contents page header button: the whole book at once (asks first — it touches every page). */
+    /** "Mark all": the whole book at once (asks first — it touches every lesson). */
     const setAllStatus = (status: LessonStatus) => {
         if (total === 0) return;
         const message = status === 'completed'
-            ? `Mark all ${total} pages as complete?`
-            : `Mark all ${total} pages as incomplete? This resets your progress in this book.`;
+            ? `Mark all ${total} lessons as done?`
+            : `Mark all ${total} lessons as not done? This resets your progress in this book.`;
         if (!window.confirm(message)) return;
 
         const finishesBook = status === 'completed' && completed < total;
         setAllLessonsStatus(course.id, status);
         if (finishesBook) celebrateFinish();
-        else toast.success(status === 'completed' ? 'All pages marked complete' : 'All pages marked incomplete');
+        else toast.success(status === 'completed' ? 'All lessons marked done' : 'All lessons marked not done');
     };
 
     const completeAndTurn = (lesson: Lesson) => {
@@ -405,29 +416,27 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
 
     // ── Input: keyboard + swipe ─────────────────────────────────────────────────
-    const keysRef = useRef({ goNext, goPrev, toggle: () => {}, closeContents: () => {}, blocked: false });
+    const keysRef = useRef({ goNext, goPrev, toggle: () => {}, goMap: () => {}, reading: false, blocked: false });
     keysRef.current = {
         goNext,
         goPrev,
         toggle: () => activeLesson && toggleBookmark(activeLesson),
-        closeContents: () => setContentsOpen(false),
+        goMap,
+        reading: view === 'page',
         blocked: isLessonModalOpen,
     };
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             const keys = keysRef.current;
-            if (e.key === 'Escape') {
-                keys.closeContents();
-                return;
-            }
-            if (keys.blocked || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (keys.blocked || !keys.reading || e.metaKey || e.ctrlKey || e.altKey) return;
 
             const target = e.target as HTMLElement | null;
             if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
 
             if (e.key === 'ArrowRight') keys.goNext();
             else if (e.key === 'ArrowLeft') keys.goPrev();
+            else if (e.key === 'Escape' || e.key.toLowerCase() === 'm') keys.goMap();
             else if (e.key.toLowerCase() === 'b') keys.toggle();
         };
         window.addEventListener('keydown', onKeyDown);
@@ -449,7 +458,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
             lesson={lesson}
             page={sorted.findIndex(l => l.id === lesson.id) + 1}
             total={total}
-            accent={accent}
+            duo={duo}
             isBookmarked={bookmarkId === lesson.id}
             onToggleBookmark={() => toggleBookmark(lesson)}
             onSetStatus={(status) => changeStatus(lesson, status)}
@@ -462,27 +471,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
     );
 
     const renderStage = () => {
-        if (!activeLesson) {
-            return (
-                <div className={cn('flex h-full flex-col items-center justify-center gap-4 rounded-xl p-8 text-center shadow-md lg:rounded-l-sm', PAPER_CLASS)}>
-                    <BookOpen className="h-10 w-10 text-stone-300" />
-                    <div>
-                        <h3 className="font-serif text-xl font-bold">This book is empty</h3>
-                        <p className="mt-1 max-w-xs font-serif text-sm italic text-stone-400">
-                            Every lesson becomes a page. Write the first one and embed its Notebook LM resource.
-                        </p>
-                    </div>
-                    <button
-                        onClick={handleAddLesson}
-                        className="flex items-center gap-2 rounded-xl border-b-4 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition-all active:translate-y-0.5 active:border-b-2"
-                        style={{ backgroundColor: accent, borderColor: shadeHex(accent, -28) }}
-                    >
-                        <Plus className="h-4 w-4" />
-                        Write page 1
-                    </button>
-                </div>
-            );
-        }
+        if (!activeLesson) return null;
 
         const fromLesson = turn ? lessonById.get(turn.fromId) : undefined;
         const toLesson = turn ? lessonById.get(turn.toId) : undefined;
@@ -496,7 +485,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                     <div className="absolute inset-0">
                         {renderPage(underlay)}
                         <Shade
-                            gradient="linear-gradient(90deg, rgba(0,0,0,0.42), rgba(0,0,0,0))"
+                            gradient="linear-gradient(90deg, rgba(0,0,0,0.30), rgba(0,0,0,0))"
                             from={turn.dir === 1 ? 1 : 0}
                             to={turn.dir === 1 ? 0 : 1}
                         />
@@ -513,7 +502,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                     >
                         {renderPage(leaf)}
                         <Shade
-                            gradient="linear-gradient(90deg, rgba(0,0,0,0.04), rgba(0,0,0,0.5))"
+                            gradient="linear-gradient(90deg, rgba(0,0,0,0.03), rgba(0,0,0,0.38))"
                             from={turn.dir === 1 ? 0 : 1}
                             to={turn.dir === 1 ? 1 : 0}
                         />
@@ -525,17 +514,16 @@ export const BookReader: React.FC<BookReaderProps> = ({
         return <div className="absolute inset-0" key={activeLesson.id}>{renderPage(activeLesson)}</div>;
     };
 
-    const pagesBehind = Math.min(3, Math.max(index, 0));
-    const pagesAhead = Math.min(3, Math.max(total - 1 - index, 0));
     const atFirst = index <= 0;
     const atLast = index < 0 || index >= total - 1;
     const bookmarkElsewhere = bookmarkIndex >= 0 && bookmarkIndex !== index;
     const activeIsBookmarked = !!activeLesson && bookmarkId === activeLesson.id;
 
+    const frameInk = { color: duo.onBase };
     const navButton =
-        'flex items-center gap-1.5 rounded-2xl border-b-4 border-black/30 bg-white/15 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white backdrop-blur-sm transition-all hover:bg-white/25 active:translate-y-0.5 active:border-b-2 disabled:pointer-events-none disabled:opacity-35';
+        'flex items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#E5E5E5] bg-white px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition-all hover:bg-slate-50 active:translate-y-0.5 active:border-b-2 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700';
     const pillButton =
-        'flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-white/25';
+        'flex items-center gap-1.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider transition-colors hover:bg-black/25';
     const headerButton =
         'rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800';
 
@@ -557,7 +545,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                         aria-label={pageEffects ? 'Turn off page effects' : 'Turn on page effects'}
                         aria-pressed={pageEffects}
                     >
-                        <Sparkles className={cn('h-4 w-4', pageEffects && 'text-amber-500')} />
+                        <Sparkles className={cn('h-4 w-4', pageEffects && 'text-[#FFC800]')} />
                     </button>
                     <button
                         onClick={toggleSound}
@@ -565,179 +553,174 @@ export const BookReader: React.FC<BookReaderProps> = ({
                         title={soundEnabled ? 'Mute page-turn sounds' : 'Unmute page-turn sounds'}
                         aria-label={soundEnabled ? 'Mute sounds' : 'Unmute sounds'}
                     >
-                        {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-500" /> : <VolumeX className="h-4 w-4" />}
+                        {soundEnabled ? <Volume2 className="h-4 w-4 text-[#58CC02]" /> : <VolumeX className="h-4 w-4" />}
                     </button>
-                    <button onClick={() => onEditCourse(course)} className={cn(headerButton, 'hover:!text-primary')} title="Edit course" aria-label="Edit course">
+                    <button onClick={() => onEditCourse(course)} className={cn(headerButton, 'hover:!text-[#1CB0F6]')} title="Edit course" aria-label="Edit course">
                         <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={() => onDeleteCourse(course)} className={cn(headerButton, 'hover:!text-red-500')} title="Delete course" aria-label="Delete course">
+                    <button onClick={() => onDeleteCourse(course)} className={cn(headerButton, 'hover:!text-[#FF4B4B]')} title="Delete course" aria-label="Delete course">
                         <Trash2 className="h-4 w-4" />
                     </button>
                 </div>
             </div>
 
-            {/* Leather-bound book */}
+            {/* The book: flat colour with a chunky bottom edge */}
             <div
-                className="relative overflow-hidden rounded-[28px] p-3 shadow-2xl sm:p-5"
-                style={{ background: `linear-gradient(135deg, ${shadeHex(accent, -8)} 0%, ${shadeHex(accent, -48)} 100%)` }}
+                className="relative overflow-hidden rounded-[32px] p-3 sm:p-5"
+                style={{ backgroundColor: duo.base, borderBottom: `10px solid ${duo.shade}`, ...frameInk }}
             >
-                <div
-                    className="pointer-events-none absolute inset-0 opacity-[0.07]"
-                    style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }}
-                />
+                <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10" />
+                <div className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-black/5" />
 
                 <div className="relative">
-                    <div className="mb-3 flex items-center justify-between gap-3 text-white">
+                    <div className="mb-3 flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                            <span className="text-3xl drop-shadow">{course.emoji || '📚'}</span>
+                            <span
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-2xl"
+                                style={{ boxShadow: '0 4px 0 rgba(0,0,0,0.14)' }}
+                            >
+                                {course.emoji || '📚'}
+                            </span>
                             <div className="min-w-0">
-                                <h2 className="truncate font-serif text-xl font-black leading-tight">{course.title}</h2>
+                                <h2 className="truncate text-xl font-black leading-tight">{course.title}</h2>
                                 {course.category && (
-                                    <p className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/65">{course.category}</p>
+                                    <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] opacity-70">{course.category}</p>
                                 )}
                             </div>
                         </div>
                         <button onClick={handleAddLesson} className={cn(pillButton, 'shrink-0')}>
                             <Plus className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Add page</span>
+                            <span className="hidden sm:inline">Add lesson</span>
                         </button>
                     </div>
 
-                    <PageProgress
-                        page={index + 1}
-                        total={total}
-                        completed={completed}
-                        bookmarkPage={bookmarkIndex + 1}
-                        onSeek={(i) => turnTo(sorted[i].id)}
-                    />
+                    {view === 'page' ? (
+                        <BookProgress
+                            label={total > 0 ? <>Page <span className="text-lg tracking-normal">{index + 1}</span> of {total}</> : 'No lessons yet'}
+                            right={`${completed} done · ${total > 0 ? Math.round((completed / total) * 100) : 0}%`}
+                            current={index + 1}
+                            total={total}
+                            ratio={total > 0 ? (index + 1) / total : 0}
+                            bookmarkRatio={bookmarkIndex >= 0 && total > 0 ? (bookmarkIndex + 1) / total : null}
+                            ariaLabel="Page progress"
+                            onSeek={(ratio) => {
+                                if (total > 0) turnTo(sorted[Math.min(total - 1, Math.max(0, Math.floor(ratio * total)))].id);
+                            }}
+                        />
+                    ) : (
+                        <BookProgress
+                            label={total > 0 ? <><span className="text-lg tracking-normal">{completed}</span> of {total} lessons done</> : 'No lessons yet'}
+                            right={`${total > 0 ? Math.round((completed / total) * 100) : 0}%`}
+                            current={completed}
+                            total={total}
+                            ratio={total > 0 ? completed / total : 0}
+                            bookmarkRatio={bookmarkIndex >= 0 && total > 0 ? (bookmarkIndex + 1) / total : null}
+                            ariaLabel="Lessons completed"
+                        />
+                    )}
 
-                    {/* The open book: contents on the left (wide screens), the current page on the right */}
-                    <div className="relative mt-2 grid grid-cols-1 lg:grid-cols-2">
-                        <div
-                            className={cn(
-                                'relative hidden transition-opacity duration-300 lg:block',
-                                PAGE_HEIGHT_CLASS,
-                                leftVisible ? 'opacity-100' : 'opacity-0'
-                            )}
-                        >
-                            {Array.from({ length: pagesBehind }, (_, i) => (
-                                <div
-                                    key={i}
-                                    className="absolute rounded-l-xl border border-stone-300/70 bg-stone-100 dark:border-stone-700 dark:bg-stone-800"
-                                    style={{ left: -(i + 1) * 3, right: 0, top: (i + 1) * 2, bottom: -(i + 1) * 2 }}
-                                />
-                            ))}
-                            <BookContents
-                                course={course}
-                                lessons={sorted}
-                                activeId={activeLesson?.id ?? null}
-                                bookmarkId={bookmarkId}
-                                accent={accent}
-                                onSelect={(id) => turnTo(id)}
-                                onToggleComplete={toggleComplete}
-                                onSetAllStatus={setAllStatus}
-                                className="rounded-xl lg:rounded-r-sm"
-                            />
-                        </div>
-
-                        <div className={cn('relative', PAGE_HEIGHT_CLASS)}>
-                            {Array.from({ length: pagesAhead }, (_, i) => (
-                                <div
-                                    key={i}
-                                    className="absolute rounded-r-xl border border-stone-300/70 bg-stone-100 dark:border-stone-700 dark:bg-stone-800"
-                                    style={{ left: 0, right: -(i + 1) * 3, top: (i + 1) * 2, bottom: -(i + 1) * 2 }}
-                                />
-                            ))}
-                            <motion.div
-                                className={cn('absolute inset-0', turn && 'pointer-events-none')}
-                                style={{ touchAction: 'pan-y' }}
-                                onPanEnd={handlePanEnd}
-                            >
-                                {renderStage()}
-                            </motion.div>
-                            {intro && <CoverLeaf course={course} accent={accent} onSkip={() => { setIntro(false); setLeftVisible(true); }} />}
-                        </div>
-                    </div>
-
-                    {/* Page controls */}
-                    <div className="mt-5 flex items-center justify-between gap-2">
-                        <button onClick={goPrev} disabled={atFirst || !!turn} className={navButton} aria-label="Previous page">
-                            <ChevronLeft className="h-4 w-4" />
-                            <span className="hidden sm:inline">Previous</span>
-                        </button>
-
-                        <div className="flex flex-wrap items-center justify-center gap-2">
-                            <button onClick={() => setContentsOpen(true)} className={cn(pillButton, 'lg:hidden')}>
-                                <ListOrdered className="h-3.5 w-3.5" />
-                                Contents
-                            </button>
-                            {activeLesson && (
-                                <button
-                                    onClick={() => toggleBookmark(activeLesson)}
-                                    className={cn(pillButton, activeIsBookmarked && '!bg-red-500/90 hover:!bg-red-500')}
-                                    aria-pressed={activeIsBookmarked}
-                                    title="Shortcut: B"
+                    <div className="relative mt-2">
+                        <AnimatePresence mode="wait" initial={false}>
+                            {view === 'map' ? (
+                                <motion.div
+                                    key="map"
+                                    initial={{ opacity: 0, y: 14 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -10 }}
+                                    transition={{ duration: 0.22 }}
+                                    style={{ color: 'initial' }}
                                 >
-                                    {activeIsBookmarked ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
-                                    {activeIsBookmarked ? 'Bookmarked' : 'Bookmark'}
-                                </button>
-                            )}
-                            {bookmarkElsewhere && (
-                                <button onClick={() => turnTo(sorted[bookmarkIndex].id)} className={pillButton}>
-                                    <Bookmark className="h-3.5 w-3.5 fill-red-400 text-red-400" />
-                                    Go to page {bookmarkIndex + 1}
-                                </button>
-                            )}
-                        </div>
+                                    <BookMap
+                                        course={course}
+                                        lessons={sorted}
+                                        duo={duo}
+                                        bookmarkId={bookmarkId}
+                                        continueId={continueId}
+                                        continueFromBookmark={continueFromBookmark}
+                                        onOpen={openPage}
+                                        onToggleComplete={toggleComplete}
+                                        onSetAllStatus={setAllStatus}
+                                        onAddLesson={handleAddLesson}
+                                    />
+                                </motion.div>
+                            ) : (
+                                <motion.div
+                                    key="page"
+                                    initial={{ opacity: 0, y: 14 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -10 }}
+                                    transition={{ duration: 0.22 }}
+                                >
+                                    {/* The open book: the contents on the left (wide screens), the current page on the right */}
+                                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                        <div className={cn('relative hidden lg:block', PAGE_HEIGHT_CLASS)} style={{ color: 'initial' }}>
+                                            <BookContents
+                                                course={course}
+                                                lessons={sorted}
+                                                activeId={activeLesson?.id ?? null}
+                                                bookmarkId={bookmarkId}
+                                                duo={duo}
+                                                onSelect={(id) => turnTo(id)}
+                                                onToggleComplete={toggleComplete}
+                                                onSetAllStatus={setAllStatus}
+                                            />
+                                        </div>
 
-                        <button onClick={goNext} disabled={atLast || !!turn} className={navButton} aria-label="Next page">
-                            <span className="hidden sm:inline">Next</span>
-                            <ChevronRight className="h-4 w-4" />
-                        </button>
+                                        <div className={cn('relative', PAGE_HEIGHT_CLASS)} style={{ color: 'initial' }}>
+                                            <motion.div
+                                                className={cn('absolute inset-0', turn && 'pointer-events-none')}
+                                                style={{ touchAction: 'pan-y' }}
+                                                onPanEnd={handlePanEnd}
+                                            >
+                                                {renderStage()}
+                                            </motion.div>
+                                        </div>
+                                    </div>
+
+                                    {/* Page controls */}
+                                    <div className="mt-5 flex items-center justify-between gap-2">
+                                        <button onClick={goPrev} disabled={atFirst || !!turn} className={navButton} style={{ color: duo.shade }} aria-label="Previous page">
+                                            <ChevronLeft className="h-4 w-4" />
+                                            <span className="hidden sm:inline">Previous</span>
+                                        </button>
+
+                                        <div className="flex flex-wrap items-center justify-center gap-2">
+                                            <button onClick={goMap} className={pillButton} title="Back to the course map (M or Esc)">
+                                                <LayoutGrid className="h-3.5 w-3.5" />
+                                                Map
+                                            </button>
+                                            {activeLesson && (
+                                                <button
+                                                    onClick={() => toggleBookmark(activeLesson)}
+                                                    className={cn(pillButton, activeIsBookmarked && '!bg-[#FF4B4B] !text-white hover:!bg-[#EA2B2B]')}
+                                                    aria-pressed={activeIsBookmarked}
+                                                    title="Shortcut: B"
+                                                >
+                                                    {activeIsBookmarked ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                                                    {activeIsBookmarked ? 'Bookmarked' : 'Bookmark'}
+                                                </button>
+                                            )}
+                                            {bookmarkElsewhere && (
+                                                <button onClick={() => turnTo(sorted[bookmarkIndex].id)} className={pillButton}>
+                                                    <Bookmark className="h-3.5 w-3.5 fill-[#FF4B4B] text-[#FF4B4B]" />
+                                                    Go to page {bookmarkIndex + 1}
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <button onClick={goNext} disabled={atLast || !!turn} className={navButton} style={{ color: duo.shade }} aria-label="Next page">
+                                            <span className="hidden sm:inline">Next</span>
+                                            <ChevronRight className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        {intro && <CoverLeaf course={course} duo={duo} onSkip={() => setIntro(false)} />}
                     </div>
                 </div>
             </div>
-
-            {/* Contents sheet for screens too narrow for the two-page spread */}
-            <AnimatePresence>
-                {contentsOpen && (
-                    <div className="fixed inset-0 z-[60] flex items-end justify-center lg:hidden">
-                        <motion.div
-                            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setContentsOpen(false)}
-                        />
-                        <motion.div
-                            className="relative h-[75dvh] w-full max-w-lg"
-                            initial={{ y: '100%' }}
-                            animate={{ y: 0 }}
-                            exit={{ y: '100%' }}
-                            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-                        >
-                            <BookContents
-                                course={course}
-                                lessons={sorted}
-                                activeId={activeLesson?.id ?? null}
-                                bookmarkId={bookmarkId}
-                                accent={accent}
-                                onSelect={(id) => { setContentsOpen(false); turnTo(id); }}
-                                onToggleComplete={toggleComplete}
-                                onSetAllStatus={setAllStatus}
-                                className="rounded-t-3xl"
-                            />
-                            <button
-                                onClick={() => setContentsOpen(false)}
-                                className="absolute right-3 top-3 rounded-full p-2 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600 dark:hover:bg-stone-800"
-                                aria-label="Close contents"
-                            >
-                                <X className="h-5 w-5" />
-                            </button>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
 
             <AnimatePresence>
                 {isLessonModalOpen && (

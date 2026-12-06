@@ -4,6 +4,7 @@ import { X, Save, Type, Tag as TagIcon } from 'lucide-react';
 import { Course } from '@/types/Lms';
 import { useLmsStore } from '@/store/lmsStore';
 import { cn } from '@/components/ui/Button';
+import { DUO_COLORS, duoFor } from '@/utils/duoColors';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -13,7 +14,8 @@ interface CourseFormModalProps {
     courseToEdit: Course | null;
 }
 
-const COLOR_SWATCHES = ['#8b5cf6', '#6366f1', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+// Duolingo's palette — books saved with an older colour are shown in the closest of these
+const COLOR_SWATCHES = DUO_COLORS.map(c => c.base);
 const EMOJI_QUICK_PICKS = ['📚', '🎓', '💡', '🧠', '🚀', '💻', '🔬', '🎨'];
 
 export const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, onClose, courseToEdit }) => {
@@ -33,7 +35,7 @@ export const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, onClos
                 setTitle(courseToEdit.title);
                 setDescription(courseToEdit.description || '');
                 setCategory(courseToEdit.category || '');
-                setColor(courseToEdit.color || COLOR_SWATCHES[0]);
+                setColor(duoFor(courseToEdit.color).base);
                 setEmoji(courseToEdit.emoji || EMOJI_QUICK_PICKS[0]);
             } else {
                 setTitle('');
@@ -180,7 +182,7 @@ export const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, onClos
                                                 'w-9 h-9 rounded-full transition-all border-2',
                                                 color === c ? 'border-slate-900 dark:border-white scale-110' : 'border-transparent opacity-80 hover:opacity-100'
                                             )}
-                                            style={{ backgroundColor: c }}
+                                            style={{ backgroundColor: c, boxShadow: color === c ? 'none' : '0 3px 0 rgba(0,0,0,0.15)' }}
                                         />
                                     ))}
                                 </div>
