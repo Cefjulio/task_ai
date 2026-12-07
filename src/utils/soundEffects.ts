@@ -181,6 +181,28 @@ export function playSnooze() {
     tone(587.33, 0.3, 'sine', 0.11, 0.12);
 }
 
+// A satisfying "thunk + ting" for pinning a book: a low pin pressing into the board, then a bright ring
+export function playPin() {
+    tone(180, 0.09, 'triangle', 0.22);
+    tone(392, 0.12, 'sine', 0.12, 0.04);
+    tone(783.99, 0.22, 'sine', 0.16, 0.1);
+    tone(1174.66, 0.3, 'sine', 0.09, 0.17);
+}
+
+// The pin pulled back out: a short falling "pluck"
+export function playUnpin() {
+    tone(659.25, 0.1, 'sine', 0.13);
+    tone(440, 0.14, 'triangle', 0.12, 0.06);
+    tone(261.63, 0.2, 'sine', 0.1, 0.13);
+}
+
+// A new automatic pick sliding into the Reading area: quick flicking arpeggio + a soft sparkle
+export function playShuffle() {
+    [392, 523.25, 659.25].forEach((f, i) => tone(f, 0.09, 'triangle', 0.1, i * 0.05));
+    tone(1318.51, 0.28, 'sine', 0.08, 0.2);
+    tone(1760, 0.2, 'sine', 0.04, 0.3);
+}
+
 export function playSoftClick() {
     tone(900, 0.05, 'sine', 0.07);
 }

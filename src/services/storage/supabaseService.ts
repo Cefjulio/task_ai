@@ -193,6 +193,9 @@ export const supabaseService: IStorageService = {
                             color: c.color || '',
                             category: c.category || '',
                             bookmarkLessonId: c.bookmark_lesson_id ?? null,
+                            pinned: c.pinned ?? false,
+                            lastReadAt: c.last_read_at ?? null,
+                            unpinnedAt: c.unpinned_at ?? null,
                             createdAt: c.created_at,
                             updatedAt: c.updated_at,
                         })),
@@ -440,10 +443,25 @@ export const supabaseService: IStorageService = {
                         color: c.color || '',
                         category: c.category || '',
                         bookmark_lesson_id: c.bookmarkLessonId ?? null,
+                        pinned: c.pinned ?? false,
+                        last_read_at: c.lastReadAt ?? null,
+                        unpinned_at: c.unpinnedAt ?? null,
                         created_at: c.createdAt,
                         updated_at: c.updatedAt,
                     }));
                     let { error } = await supabase.from('lms_courses').upsert(courseRows, { onConflict: 'id' });
+
+                    // The Reading-area columns come from supabase_lms_reading.sql — same idea: until it has
+                    // been run, keep saving everything else.
+                    if (error && /\b(pinned|last_read_at|unpinned_at)\b/.test(error.message ?? '')) {
+                        console.warn('lms_courses reading columns are missing — run supabase_lms_reading.sql to sync pins across devices.');
+                        courseRows.forEach((row: any) => {
+                            delete row.pinned;
+                            delete row.last_read_at;
+                            delete row.unpinned_at;
+                        });
+                        ({ error } = await supabase.from('lms_courses').upsert(courseRows, { onConflict: 'id' }));
+                    }
 
                     // The bookmark column comes from supabase_lms_bookmark.sql — until that has been run,
                     // keep saving everything else instead of failing the whole upsert.

@@ -23,7 +23,17 @@ interface LmsState {
 
     /** Bookmark a lesson in its book (null clears it). Leaves updatedAt alone so the shelf order doesn't shuffle. */
     setBookmark: (courseId: string, lessonId: string | null) => void;
+
+    /**
+     * Pin a book to the Reading area (or unpin it). Unpinning sends it to the back of the automatic rotation.
+     * Leaves updatedAt alone so the shelf order doesn't shuffle.
+     */
+    setPinned: (courseId: string, pinned: boolean) => void;
 }
+
+/** Working on a lesson counts as reading its book — that is what rotates the automatic pin. */
+const stampRead = (courses: Course[], courseIds: Set<string>, at: string): Course[] =>
+    courses.map((c) => (courseIds.has(c.id) ? { ...c, lastReadAt: at } : c));
 
 export const useLmsStore = create<LmsState>()(
     persist(
@@ -130,21 +140,39 @@ export const useLmsStore = create<LmsState>()(
                 }));
             },
 
+            setPinned: (courseId, pinned) => {
+                const now = new Date().toISOString();
+                set((state) => ({
+                    courses: state.courses.map((c) =>
+                        c.id === courseId
+                            ? { ...c, pinned, unpinnedAt: pinned ? c.unpinnedAt ?? null : now }
+                            : c
+                    ),
+                }));
+            },
+
             setAllLessonsStatus: (courseId, status) => {
                 const now = new Date().toISOString();
                 set((state) => ({
                     lessons: state.lessons.map((l) =>
                         l.courseId === courseId && l.status !== status ? { ...l, status, updatedAt: now } : l
                     ),
+                    courses: status === 'not_started' ? state.courses : stampRead(state.courses, new Set([courseId]), now),
                 }));
             },
 
             setLessonStatus: (id, status) => {
-                set((state) => ({
-                    lessons: state.lessons.map((l) =>
-                        l.id === id ? { ...l, status, updatedAt: new Date().toISOString() } : l
-                    ),
-                }));
+                const now = new Date().toISOString();
+                set((state) => {
+                    const lesson = state.lessons.find((l) => l.id === id);
+                    return {
+                        lessons: state.lessons.map((l) => (l.id === id ? { ...l, status, updatedAt: now } : l)),
+                        courses:
+                            lesson && status !== 'not_started'
+                                ? stampRead(state.courses, new Set([lesson.courseId]), now)
+                                : state.courses,
+                    };
+                });
             },
         }),
         {

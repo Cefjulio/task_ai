@@ -11,13 +11,14 @@ import { celebrate } from '@/utils/celebrate';
 import { stripHtml } from '@/utils/htmlUtils';
 import { playLevelUp, playPageTurn, resumeAudio, triggerConfetti } from '@/utils/soundEffects';
 import { BookPage } from './BookPage';
+import { useReadingPin } from './useReadingPin';
 import { BookContents } from './BookContents';
 import { BookMap } from './BookMap';
 import { LessonFormModal } from './LessonFormModal';
 import { PAGE_HEIGHT_CLASS } from './bookStyles';
 import {
     ArrowLeft, ChevronLeft, ChevronRight, Pencil, Trash2, Plus, LayoutGrid,
-    Bookmark, BookmarkCheck, Volume2, VolumeX, Sparkles,
+    Bookmark, BookmarkCheck, Volume2, VolumeX, Sparkles, Pin, PinOff,
 } from 'lucide-react';
 
 interface BookReaderProps {
@@ -187,6 +188,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
 }) => {
     const { deleteLesson, reorderLesson, setLessonStatus, setAllLessonsStatus, setBookmark } = useLmsStore();
     const { soundEnabled, toggleSound } = useSettingsStore();
+    const togglePin = useReadingPin();
     const bookmarkId = course.bookmarkLessonId ?? undefined;
     const lastReadId = useLmsReaderStore(s => s.lastRead[course.id]);
     const setLastRead = useLmsReaderStore(s => s.setLastRead);
@@ -538,6 +540,15 @@ export const BookReader: React.FC<BookReaderProps> = ({
                     Back to shelf
                 </button>
                 <div className="flex items-center gap-1">
+                    <button
+                        onClick={(e) => togglePin(course, e.currentTarget)}
+                        className={cn(headerButton, course.pinned && '!text-[#1CB0F6]')}
+                        title={course.pinned ? 'Pinned to Reading — click to unpin' : 'Pin to Reading'}
+                        aria-label={course.pinned ? 'Unpin from Reading' : 'Pin to Reading'}
+                        aria-pressed={!!course.pinned}
+                    >
+                        {course.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                    </button>
                     <button
                         onClick={togglePageEffects}
                         className={headerButton}
