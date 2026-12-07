@@ -7,6 +7,9 @@ import { LmsStatsHeader } from '@/components/lms/LmsStatsHeader';
 import { ContinueLearningBanner } from '@/components/lms/ContinueLearningBanner';
 import { LessonRoulette } from '@/components/lms/LessonRoulette';
 import { BookCover } from '@/components/lms/BookCover';
+import { ReadingArea } from '@/components/lms/ReadingArea';
+import { buildReadingSet } from '@/components/lms/readingQueue';
+import { useReadingPin } from '@/components/lms/useReadingPin';
 import { CourseFormModal } from '@/components/lms/CourseFormModal';
 import { BookReader } from '@/components/lms/BookReader';
 import { SHELF_PLANK_CLASS } from '@/components/lms/bookStyles';
@@ -15,6 +18,7 @@ import { GraduationCap, Plus } from 'lucide-react';
 
 export const LmsPage: React.FC = () => {
     const { courses, lessons, deleteCourse } = useLmsStore();
+    const togglePin = useReadingPin();
 
     const [searchQuery, setSearchQuery] = useState('');
     const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -37,8 +41,15 @@ export const LmsPage: React.FC = () => {
         [courses]
     );
 
+    // Reading area = pinned books + one automatic pick; the shelf below holds everything else
+    const reading = useMemo(() => buildReadingSet(courses, lessons), [courses, lessons]);
+    const readingIds = useMemo(
+        () => new Set([...reading.pinned.map(c => c.id), ...(reading.auto ? [reading.auto.id] : [])]),
+        [reading]
+    );
+
     const filteredCourses = useMemo(() => {
-        let list = courses;
+        let list = courses.filter(c => !readingIds.has(c.id));
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             list = list.filter(c => c.title.toLowerCase().includes(q));
@@ -47,7 +58,7 @@ export const LmsPage: React.FC = () => {
             list = list.filter(c => c.category === categoryFilter);
         }
         return [...list].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    }, [courses, searchQuery, categoryFilter]);
+    }, [courses, readingIds, searchQuery, categoryFilter]);
 
     const continueLearning = useMemo(() => {
         const inProgress = lessons
@@ -60,6 +71,9 @@ export const LmsPage: React.FC = () => {
         return { lesson, course };
     }, [lessons, courses]);
 
+    // No filters active and the shelf is empty only because everything is on the Reading desk
+    const allOnDesk = courses.length > 0 && readingIds.size === courses.length && !searchQuery.trim() && !categoryFilter;
+
     const selectedCourse = selectedCourseId ? courses.find(c => c.id === selectedCourseId) : null;
 
     const handleOpenCourse = (course: Course) => {
@@ -70,6 +84,11 @@ export const LmsPage: React.FC = () => {
     const handleGoToLesson = (course: Course, lesson: Lesson) => {
         setSelectedCourseId(course.id);
         setFocusLessonId(lesson.id);
+    };
+
+    const handleOpenReading = (course: Course, lessonId: string | null) => {
+        setSelectedCourseId(course.id);
+        setFocusLessonId(lessonId);
     };
 
     const handleResume = () => {
@@ -137,6 +156,8 @@ export const LmsPage: React.FC = () => {
                 )}
             </AnimatePresence>
 
+            {courses.length > 0 && <ReadingArea reading={reading} lessons={lessons} onOpen={handleOpenReading} />}
+
             <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
                 <SearchInput
                     value={searchQuery}
@@ -187,12 +208,18 @@ export const LmsPage: React.FC = () => {
                         <GraduationCap className="w-10 h-10 text-slate-400" />
                     </div>
                     <h3 className="text-xl font-bold text-slate-700 dark:text-slate-300 mb-2">
-                        {courses.length === 0 ? 'No courses yet' : 'No courses found'}
+                        {courses.length === 0
+                            ? 'No courses yet'
+                            : allOnDesk
+                                ? 'Every book is in your Reading area'
+                                : 'No courses found'}
                     </h3>
                     <p className="text-slate-500 max-w-md mb-6">
                         {courses.length === 0
                             ? 'Create your first course, then add lessons with embedded Notebook LM resources.'
-                            : 'Try adjusting your search or category filter.'}
+                            : allOnDesk
+                                ? 'Nothing is left on the shelf — unpin a book to send it back.'
+                                : 'Try adjusting your search or category filter.'}
                     </p>
                     {courses.length === 0 && (
                         <button
@@ -224,6 +251,7 @@ export const LmsPage: React.FC = () => {
                                         onOpen={handleOpenCourse}
                                         onEdit={handleEditCourse}
                                         onDelete={handleDeleteCourse}
+                                        onTogglePin={togglePin}
                                     />
                                 </motion.div>
                             ))}

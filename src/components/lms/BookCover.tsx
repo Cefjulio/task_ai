@@ -5,7 +5,7 @@ import { useLmsReaderStore } from '@/store/lmsReaderStore';
 import { stripHtml } from '@/utils/htmlUtils';
 import { DUO, duoFor } from '@/utils/duoColors';
 import { RIBBON_CLIP, SHELF_PLANK_CLASS } from './bookStyles';
-import { Pencil, Trash2, Bookmark, Trophy } from 'lucide-react';
+import { Pencil, Trash2, Bookmark, Trophy, Pin } from 'lucide-react';
 
 interface BookCoverProps {
     course: Course;
@@ -13,9 +13,10 @@ interface BookCoverProps {
     onOpen: (course: Course) => void;
     onEdit: (course: Course) => void;
     onDelete: (course: Course) => void;
+    onTogglePin: (course: Course, origin?: Element | null) => void;
 }
 
-export const BookCover: React.FC<BookCoverProps> = ({ course, lessons, onOpen, onEdit, onDelete }) => {
+export const BookCover: React.FC<BookCoverProps> = ({ course, lessons, onOpen, onEdit, onDelete, onTogglePin }) => {
     const bookmarkId = course.bookmarkLessonId;
     const lastReadId = useLmsReaderStore(s => s.lastRead[course.id]);
 
@@ -83,21 +84,21 @@ export const BookCover: React.FC<BookCoverProps> = ({ course, lessons, onOpen, o
                         <div className="relative flex h-full flex-col pl-7 pr-4 pt-4 pb-3">
                             {course.category && (
                                 <span
-                                    className="mx-auto max-w-full truncate rounded-full bg-black/15 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em]"
+                                    className="mx-auto max-w-full shrink-0 truncate rounded-full bg-black/15 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em]"
                                 >
                                     {course.category}
                                 </span>
                             )}
 
-                            <div className="my-auto flex flex-col items-center gap-3 py-2 text-center">
+                            <div className="my-auto flex min-h-0 flex-col items-center gap-2 py-1 text-center sm:gap-3 sm:py-2">
                                 <span
-                                    className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-white text-4xl shadow-md"
+                                    className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-white text-3xl shadow-md sm:h-[68px] sm:w-[68px] sm:text-4xl"
                                     style={{ boxShadow: '0 4px 0 rgba(0,0,0,0.14)' }}
                                 >
                                     {course.emoji || '📚'}
                                 </span>
                                 <h3
-                                    className={`line-clamp-4 [overflow-wrap:anywhere] font-black leading-tight ${titleSize}`}
+                                    className={`min-h-0 line-clamp-4 [overflow-wrap:anywhere] font-black leading-tight ${titleSize}`}
                                     style={{ textShadow: duo.onBase === '#FFFFFF' ? '0 2px 0 rgba(0,0,0,0.15)' : 'none' }}
                                 >
                                     {course.title}
@@ -105,7 +106,7 @@ export const BookCover: React.FC<BookCoverProps> = ({ course, lessons, onOpen, o
                             </div>
 
                             {/* Reading progress: page vs. total pages */}
-                            <div className="space-y-1.5">
+                            <div className="shrink-0 space-y-1.5">
                                 <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider opacity-90">
                                     <span>
                                         {total === 0
@@ -154,6 +155,17 @@ export const BookCover: React.FC<BookCoverProps> = ({ course, lessons, onOpen, o
                             <Bookmark className="h-3 w-3 fill-current" />
                         </div>
                     )}
+
+                    {/* Pin to the Reading area */}
+                    <motion.button
+                        whileTap={{ scale: 0.85, rotate: -14 }}
+                        onClick={(e) => { e.stopPropagation(); onTogglePin(course, e.currentTarget); }}
+                        className="absolute left-6 top-2 rounded-full border-b-2 border-slate-200 bg-white p-1.5 text-slate-500 opacity-0 transition-[opacity,color] hover:text-[#1CB0F6] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                        title="Pin to Reading"
+                        aria-label={`Pin ${course.title} to Reading`}
+                    >
+                        <Pin className="h-3 w-3" />
+                    </motion.button>
 
                     {/* Edit / delete */}
                     <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">

@@ -9,7 +9,7 @@ type Level = 'step' | 'task';
 const COLORS = ['#1CB0F6', '#FFC800', '#58CC02', '#FF9600', '#CE82FF', '#FF4B4B'];
 
 /** Where on screen the effect should come from: the element you pressed, else low and central. */
-const originOf = (el?: Element | null) => {
+export const originOf = (el?: Element | null) => {
     const rect = el?.getBoundingClientRect?.();
     const px = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const py = rect ? rect.top + rect.height / 2 : window.innerHeight * 0.75;
@@ -17,7 +17,7 @@ const originOf = (el?: Element | null) => {
 };
 
 /** A "+1" (or "+1 · 🔥4") that drifts up from the tick and fades. */
-function floatText(px: number, py: number, text: string, big: boolean) {
+export function floatText(px: number, py: number, text: string, big: boolean, color = '#f59e0b') {
     const el = document.createElement('div');
     el.textContent = text;
     Object.assign(el.style, {
@@ -29,7 +29,7 @@ function floatText(px: number, py: number, text: string, big: boolean) {
         zIndex: '9999',
         fontWeight: '900',
         fontSize: big ? '18px' : '14px',
-        color: '#f59e0b',
+        color,
         whiteSpace: 'nowrap',
         textShadow: '0 1px 0 #fff, 0 0 8px rgba(255,255,255,0.9), 0 2px 8px rgba(0,0,0,0.25)',
     });
