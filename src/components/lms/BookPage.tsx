@@ -4,6 +4,7 @@ import { QuillContent } from '@/components/ui/QuillContent';
 import { cn } from '@/components/ui/Button';
 import { shadeHex } from '@/utils/colorUtils';
 import { DUO, DuoColor } from '@/utils/duoColors';
+import { MaterialChip } from './MaterialChip';
 import { PAPER_CLASS, RIBBON_CLIP, STATUS_META, STATUS_ORDER } from './bookStyles';
 import { ExternalLink, Eye, EyeOff, Pencil, Trash2, ChevronsLeft, ChevronsRight, ArrowRight, CheckCheck, Bookmark } from 'lucide-react';
 
@@ -71,24 +72,29 @@ export const BookPage: React.FC<BookPageProps> = ({
                     >
                         {page}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-extrabold uppercase tracking-[0.22em]" style={{ color: duo.shade }}>
                             Lesson {page} <span className="text-slate-300">/ {total}</span>
                         </p>
-                        <span
-                            className="mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider"
-                            style={{ backgroundColor: meta.soft, color: meta.ink }}
-                        >
-                            <meta.Icon className="h-3 w-3" strokeWidth={4} />
-                            {meta.label}
-                        </span>
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <span
+                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider"
+                                style={{ backgroundColor: meta.soft, color: meta.ink }}
+                            >
+                                <meta.Icon className="h-3 w-3" strokeWidth={4} />
+                                {meta.label}
+                            </span>
+                            <MaterialChip type={lesson.materialType} />
+                        </div>
                     </div>
                     <button
                         onClick={onEdit}
-                        className="ml-auto flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-b-4 border-[#E5E5E5] bg-white px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#1899D6] transition-all hover:bg-[#DDF4FF] active:translate-y-0.5 active:border-b-2 dark:border-slate-600 dark:bg-slate-800"
+                        aria-label="Edit page"
+                        title="Edit page"
+                        className="flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-b-4 border-[#E5E5E5] bg-white px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#1899D6] transition-all hover:bg-[#DDF4FF] active:translate-y-0.5 active:border-b-2 dark:border-slate-600 dark:bg-slate-800"
                     >
                         <Pencil className="h-3.5 w-3.5" />
-                        Edit page
+                        <span className="hidden sm:inline">Edit page</span>
                     </button>
                 </div>
 

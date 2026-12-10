@@ -1,5 +1,8 @@
 export type LessonStatus = 'not_started' | 'in_progress' | 'completed';
 
+/** What kind of study material a page points to. */
+export type MaterialType = 'video' | 'mind_map' | 'flash_cards' | 'quiz';
+
 export interface Course {
     id: string;
     title: string;
@@ -21,6 +24,7 @@ export interface Lesson {
     title: string; // HTML rich text
     content: string; // HTML rich text
     resourceUrl: string; // Gemini NotebookLM share link
+    materialType?: MaterialType | null;
     status: LessonStatus;
     order: number;
     createdAt: string; // ISO String
