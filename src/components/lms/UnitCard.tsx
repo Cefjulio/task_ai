@@ -7,6 +7,7 @@ import { cn } from '@/components/ui/Button';
 import { STATUS_META } from './bookStyles';
 import { Unit } from './units';
 import { PageActions } from './pageActions';
+import { MaterialChip } from './MaterialChip';
 
 interface UnitCardProps {
     unit: Unit;
@@ -113,12 +114,17 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                                         >
                                             {title}
                                         </span>
-                                        {isContinue && (
-                                            <span
-                                                className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white"
-                                                style={{ backgroundColor: DUO.feather }}
-                                            >
-                                                <Play className="h-2.5 w-2.5 fill-current" /> Continue
+                                        {(lesson.materialType || isContinue) && (
+                                            <span className="flex flex-wrap items-center gap-1">
+                                                <MaterialChip type={lesson.materialType} />
+                                                {isContinue && (
+                                                    <span
+                                                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white"
+                                                        style={{ backgroundColor: DUO.feather }}
+                                                    >
+                                                        <Play className="h-2.5 w-2.5 fill-current" /> Continue
+                                                    </span>
+                                                )}
                                             </span>
                                         )}
                                     </span>

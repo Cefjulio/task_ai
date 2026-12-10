@@ -205,6 +205,7 @@ export const supabaseService: IStorageService = {
                             title: l.title,
                             content: l.content || '',
                             resourceUrl: l.resource_url || '',
+                            materialType: l.material_type ?? null,
                             status: l.status || 'not_started',
                             order: l.sort_order ?? 0,
                             createdAt: l.created_at,
@@ -476,20 +477,28 @@ export const supabaseService: IStorageService = {
                 }
 
                 if (state.lessons && state.lessons.length > 0) {
-                    const { error } = await supabase.from('lms_lessons').upsert(
-                        state.lessons.map((l: any) => ({
-                            id: l.id,
-                            course_id: l.courseId,
-                            title: l.title,
-                            content: l.content || '',
-                            resource_url: l.resourceUrl || '',
-                            status: l.status,
-                            sort_order: l.order,
-                            created_at: l.createdAt,
-                            updated_at: l.updatedAt,
-                        })),
-                        { onConflict: 'id' }
-                    );
+                    const lessonRows = state.lessons.map((l: any) => ({
+                        id: l.id,
+                        course_id: l.courseId,
+                        title: l.title,
+                        content: l.content || '',
+                        resource_url: l.resourceUrl || '',
+                        material_type: l.materialType ?? null,
+                        status: l.status,
+                        sort_order: l.order,
+                        created_at: l.createdAt,
+                        updated_at: l.updatedAt,
+                    }));
+                    let { error } = await supabase.from('lms_lessons').upsert(lessonRows, { onConflict: 'id' });
+
+                    // material_type comes from supabase_lms_material.sql — until it has been run, keep saving pages
+                    if (error && /material_type/.test(error.message ?? '')) {
+                        console.warn('lms_lessons.material_type is missing — run supabase_lms_material.sql to save page material types.');
+                        ({ error } = await supabase.from('lms_lessons').upsert(
+                            lessonRows.map(({ material_type, ...row }: any) => row),
+                            { onConflict: 'id' }
+                        ));
+                    }
                     if (error) console.error('Error saving LMS lessons to Supabase:', error);
                 }
             }

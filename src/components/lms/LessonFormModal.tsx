@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save, Link as LinkIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Lesson } from '@/types/Lms';
+import { Lesson, MaterialType } from '@/types/Lms';
 import { useLmsStore } from '@/store/lmsStore';
 import { DUO } from '@/utils/duoColors';
 import { unglueSpaces } from '@/utils/htmlUtils';
+import { MATERIALS, MATERIAL_ORDER } from './materials';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -40,12 +41,13 @@ export const LessonFormModal: React.FC<LessonFormModalProps> = ({ isOpen, onClos
     const [title, setTitle] = useState(lessonToEdit?.title ?? '');
     const [content, setContent] = useState(lessonToEdit?.content ?? '');
     const [resourceUrl, setResourceUrl] = useState(lessonToEdit?.resourceUrl ?? '');
+    const [materialType, setMaterialType] = useState<MaterialType | null>(lessonToEdit?.materialType ?? null);
     // Only what you actually typed in gets saved: the editor re-formats HTML just by loading it,
     // and that must not rewrite a page you didn't touch.
-    const [touched, setTouched] = useState({ title: false, content: false, resourceUrl: false });
+    const [touched, setTouched] = useState({ title: false, content: false, resourceUrl: false, materialType: false });
 
     const isEditing = !!lessonToEdit;
-    const dirty = touched.title || touched.content || touched.resourceUrl;
+    const dirty = touched.title || touched.content || touched.resourceUrl || touched.materialType;
     // Quill needs non-empty HTML to consider the field "filled" — strip tags to check for real text.
     const titleIsEmpty = title.replace(/<(.|\n)*?>/g, '').trim().length === 0;
 
@@ -65,18 +67,19 @@ export const LessonFormModal: React.FC<LessonFormModalProps> = ({ isOpen, onClos
                     ...(touched.title && { title: unglueSpaces(title) }),
                     ...(touched.content && { content: unglueSpaces(content) }),
                     ...(touched.resourceUrl && { resourceUrl: resourceUrl.trim() }),
+                    ...(touched.materialType && { materialType }),
                 });
                 toast.success('Page saved');
             }
         } else {
             addLesson(
-                { title: unglueSpaces(title), content: unglueSpaces(content), resourceUrl: resourceUrl.trim(), courseId },
+                { title: unglueSpaces(title), content: unglueSpaces(content), resourceUrl: resourceUrl.trim(), materialType, courseId },
                 insertAfterId
             );
             toast.success('Page added');
         }
         onClose();
-    }, [titleIsEmpty, lessonToEdit, dirty, touched, title, content, resourceUrl, courseId, insertAfterId, addLesson, updateLesson, onClose]);
+    }, [titleIsEmpty, lessonToEdit, dirty, touched, title, content, resourceUrl, materialType, courseId, insertAfterId, addLesson, updateLesson, onClose]);
 
     // Ctrl/Cmd + S saves, Escape closes (asking first if there are changes)
     const keys = useRef({ save, requestClose });
@@ -149,6 +152,34 @@ export const LessonFormModal: React.FC<LessonFormModalProps> = ({ isOpen, onClos
                                 />
                             </div>
                         </div>
+
+                        <fieldset>
+                            <legend className={label}>
+                                Material type <span className="font-bold normal-case tracking-normal text-slate-400">(optional — tap again to clear)</span>
+                            </legend>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                {MATERIAL_ORDER.map(type => {
+                                    const { label: name, Icon, base, shade } = MATERIALS[type];
+                                    const selected = materialType === type;
+                                    return (
+                                        <button
+                                            key={type}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => {
+                                                setMaterialType(selected ? null : type);
+                                                setTouched(t => ({ ...t, materialType: true }));
+                                            }}
+                                            className="flex items-center justify-center gap-2 rounded-2xl border-2 border-b-4 border-[#E5E5E5] px-2 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-500 transition-all active:translate-y-0.5 active:border-b-2 dark:border-slate-700 dark:text-slate-300"
+                                            style={selected ? { backgroundColor: base, borderColor: shade, color: '#fff' } : undefined}
+                                        >
+                                            <Icon className="h-4 w-4 shrink-0" style={selected ? undefined : { color: base }} />
+                                            {name}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </fieldset>
 
                         <div>
                             <span className={label}>Page content</span>
