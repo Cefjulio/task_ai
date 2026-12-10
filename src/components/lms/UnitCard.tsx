@@ -1,11 +1,12 @@
 import React from 'react';
-import { Bookmark, Play } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, MoreVertical, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { Lesson } from '@/types/Lms';
 import { stripHtml } from '@/utils/htmlUtils';
 import { DuoColor, DUO } from '@/utils/duoColors';
 import { cn } from '@/components/ui/Button';
 import { STATUS_META } from './bookStyles';
 import { Unit } from './units';
+import { PageActions } from './pageActions';
 
 interface UnitCardProps {
     unit: Unit;
@@ -19,7 +20,18 @@ interface UnitCardProps {
     bookmarkId?: string;
     onOpen: (lessonId: string) => void;
     onToggleComplete: (lesson: Lesson) => void;
+    actions: PageActions;
+    /** The row whose action strip is open (held by the parent so it survives moving across units). */
+    menuId: string | null;
+    onMenu: (lessonId: string | null) => void;
+    /** Number of pages in the whole book (to know which one is last). */
+    total: number;
 }
+
+const actionButton =
+    'flex items-center gap-1 rounded-xl border-2 border-b-4 px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition-all active:translate-y-0.5 active:border-b-2 disabled:opacity-40';
+const plainAction =
+    'border-[#E5E5E5] bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300';
 
 /**
  * One unit as a vertical block: a section tab down the left, the lessons stacked in rows,
@@ -27,6 +39,7 @@ interface UnitCardProps {
  */
 export const UnitCard: React.FC<UnitCardProps> = ({
     unit, sectionLabel, duo, activeId, continueId, bookmarkId, onOpen, onToggleComplete,
+    actions, menuId, onMenu, total,
 }) => {
     const done = unit.lessons.filter(l => l.status === 'completed').length;
     const lastPage = unit.firstPage + unit.lessons.length - 1;
@@ -72,15 +85,17 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                         const isActive = lesson.id === activeId;
                         const isContinue = lesson.id === continueId;
                         const isDone = lesson.status === 'completed';
-                        const title = stripHtml(lesson.title) || 'Untitled lesson';
+                        const title = stripHtml(lesson.title) || 'Untitled page';
+                        const menuOpen = menuId === lesson.id;
 
                         return (
                             <li
                                 key={lesson.id}
                                 data-active={isActive}
-                                className={cn('flex items-stretch', isActive && 'bg-[#F7F7F7] dark:bg-slate-800/60')}
+                                className={cn(isActive && 'bg-[#F7F7F7] dark:bg-slate-800/60')}
                                 style={isActive ? { boxShadow: `inset 4px 0 0 ${duo.base}` } : undefined}
                             >
+                              <div className="flex items-stretch">
                                 <button
                                     onClick={() => onOpen(lesson.id)}
                                     aria-current={isActive ? 'page' : undefined}
@@ -112,6 +127,19 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                                     )}
                                 </button>
 
+                                <button
+                                    onClick={() => onMenu(menuOpen ? null : lesson.id)}
+                                    aria-expanded={menuOpen}
+                                    aria-label={`Edit options for page ${page}`}
+                                    title="Edit, add, move or delete this page"
+                                    className={cn(
+                                        'flex w-8 shrink-0 items-center justify-center text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#1899D6] dark:hover:bg-slate-800',
+                                        menuOpen && 'bg-[#DDF4FF] text-[#1899D6] dark:bg-slate-800'
+                                    )}
+                                >
+                                    <MoreVertical className="h-4 w-4" />
+                                </button>
+
                                 {/* ✓ / ✗ box: tap to flip between done and not done */}
                                 <button
                                     onClick={() => onToggleComplete(lesson)}
@@ -123,6 +151,53 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                                 >
                                     <meta.Icon className="h-5 w-5" strokeWidth={4} />
                                 </button>
+                              </div>
+
+                              {menuOpen && (
+                                  <div
+                                      role="group"
+                                      aria-label={`Actions for page ${page}`}
+                                      className="flex flex-wrap gap-1.5 border-t-2 border-dashed border-[#E5E5E5] bg-[#F7F7F7] p-2 dark:border-slate-700 dark:bg-slate-800/50"
+                                  >
+                                      <button
+                                          onClick={() => { onMenu(null); actions.edit(lesson); }}
+                                          className={cn(actionButton, 'border-[#1899D6] bg-[#1CB0F6] text-white')}
+                                      >
+                                          <Pencil className="h-3.5 w-3.5" /> Edit
+                                      </button>
+                                      <button
+                                          onClick={() => { onMenu(null); actions.addBelow(lesson); }}
+                                          className={cn(actionButton, plainAction)}
+                                          title="Add a new page right after this one"
+                                      >
+                                          <Plus className="h-3.5 w-3.5" /> Add below
+                                      </button>
+                                      <button
+                                          onClick={() => actions.move(lesson, 'up')}
+                                          disabled={page === 1}
+                                          className={cn(actionButton, plainAction)}
+                                          aria-label={`Move page ${page} up`}
+                                          title="Move up"
+                                      >
+                                          <ArrowUp className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                          onClick={() => actions.move(lesson, 'down')}
+                                          disabled={page === total}
+                                          className={cn(actionButton, plainAction)}
+                                          aria-label={`Move page ${page} down`}
+                                          title="Move down"
+                                      >
+                                          <ArrowDown className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                          onClick={() => { onMenu(null); actions.remove(lesson); }}
+                                          className={cn(actionButton, plainAction, 'ml-auto !text-[#EA2B2B]')}
+                                      >
+                                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                                      </button>
+                                  </div>
+                              )}
                             </li>
                         );
                     })}

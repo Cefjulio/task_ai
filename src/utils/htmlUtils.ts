@@ -1,3 +1,12 @@
+/**
+ * Quill's HTML export writes every space as a non-breaking one, which glues whole paragraphs into a single
+ * "word" that then wraps mid-word. Turn them back into normal spaces — `.ql-editor` is `pre-wrap`, so
+ * runs of spaces still show.
+ */
+export function unglueSpaces(html: string): string {
+    return html.replace(/&nbsp;| /g, ' ');
+}
+
 /** Strip all HTML tags, returning plain text */
 export function stripHtml(html: string): string {
     return html.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').trim();

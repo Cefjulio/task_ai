@@ -225,7 +225,8 @@ export const BookReader: React.FC<BookReaderProps> = ({
     const turnRef = useRef<Turn | null>(null);
     const turnTimer = useRef<number | undefined>(undefined);
     const lastIndexRef = useRef(0);
-    const addingRef = useRef<{ count: number } | null>(null);
+    const addingRef = useRef<{ existing: Set<string> } | null>(null);
+    const [insertAfterId, setInsertAfterId] = useState<string | null>(null);
 
     const foundIndex = activeId ? sorted.findIndex(l => l.id === activeId) : -1;
     const index = total === 0 ? -1 : foundIndex >= 0 ? foundIndex : Math.min(lastIndexRef.current, total - 1);
@@ -275,12 +276,13 @@ export const BookReader: React.FC<BookReaderProps> = ({
         rootRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // After adding a lesson from the book, take the reader to the new last page
+    // After adding a page from the book, turn to it (wherever it was inserted)
     useEffect(() => {
-        if (addingRef.current && total > addingRef.current.count) {
+        const adding = addingRef.current;
+        const added = adding && sorted.find(l => !adding.existing.has(l.id));
+        if (added) {
             addingRef.current = null;
-            const newest = sorted[total - 1].id;
-            if (view === 'page') turnTo(newest);
+            if (view === 'page') turnTo(added.id);
         }
     }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -396,11 +398,13 @@ export const BookReader: React.FC<BookReaderProps> = ({
         if (!finishedBook) goNext();
     };
 
-    const handleAddLesson = () => {
-        addingRef.current = { count: total };
+    const startAdding = (afterId: string | null) => {
+        addingRef.current = { existing: new Set(sorted.map(l => l.id)) };
+        setInsertAfterId(afterId);
         setLessonToEdit(null);
         setLessonModalOpen(true);
     };
+    const handleAddLesson = () => startAdding(null);
 
     const handleEditLesson = (lesson: Lesson) => {
         setLessonToEdit(lesson);
@@ -408,13 +412,24 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
 
     const handleDeleteLesson = (lesson: Lesson) => {
-        const plainTitle = stripHtml(lesson.title) || 'this lesson';
+        const plainTitle = stripHtml(lesson.title) || 'this page';
         if (!window.confirm(`Delete "${plainTitle}"? This cannot be undone.`)) return;
 
-        const at = sorted.findIndex(l => l.id === lesson.id);
-        const neighbour = sorted[at + 1] ?? sorted[at - 1];
-        setActiveId(neighbour?.id ?? null);
+        // Only move the reader if the page being read is the one going away
+        if (lesson.id === activeLesson?.id) {
+            const at = sorted.findIndex(l => l.id === lesson.id);
+            const neighbour = sorted[at + 1] ?? sorted[at - 1];
+            setActiveId(neighbour?.id ?? null);
+        }
         deleteLesson(lesson.id); // also clears the bookmark if it was on this page
+    };
+
+    /** Create / edit / move / delete, offered on every page row. */
+    const pageActions = {
+        edit: handleEditLesson,
+        addBelow: (lesson: Lesson) => startAdding(lesson.id),
+        move: (lesson: Lesson, direction: 'up' | 'down') => reorderLesson(lesson.id, direction),
+        remove: handleDeleteLesson,
     };
 
     // ── Input: keyboard + swipe ─────────────────────────────────────────────────
@@ -601,7 +616,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                         </div>
                         <button onClick={handleAddLesson} className={cn(pillButton, 'shrink-0')}>
                             <Plus className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Add lesson</span>
+                            <span className="hidden sm:inline">Add page</span>
                         </button>
                     </div>
 
@@ -652,6 +667,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                                         onToggleComplete={toggleComplete}
                                         onSetAllStatus={setAllStatus}
                                         onAddLesson={handleAddLesson}
+                                        actions={pageActions}
                                     />
                                 </motion.div>
                             ) : (
@@ -674,6 +690,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                                                 onSelect={(id) => turnTo(id)}
                                                 onToggleComplete={toggleComplete}
                                                 onSetAllStatus={setAllStatus}
+                                                actions={pageActions}
                                             />
                                         </div>
 
@@ -740,6 +757,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
                         onClose={() => setLessonModalOpen(false)}
                         courseId={course.id}
                         lessonToEdit={lessonToEdit}
+                        insertAfterId={insertAfterId}
                     />
                 )}
             </AnimatePresence>
