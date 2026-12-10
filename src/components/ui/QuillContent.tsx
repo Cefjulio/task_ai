@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './Button';
+import { unglueSpaces } from '@/utils/htmlUtils';
 
 interface QuillContentProps {
     html: string;
@@ -16,7 +17,7 @@ export const QuillContent: React.FC<QuillContentProps> = ({ html, className }) =
     return (
         <div
             className={cn('ql-editor ql-display break-words [overflow-wrap:anywhere]', className)}
-            dangerouslySetInnerHTML={{ __html: html }}
+            dangerouslySetInnerHTML={{ __html: unglueSpaces(html) }}
         />
     );
 };

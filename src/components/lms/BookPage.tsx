@@ -83,6 +83,13 @@ export const BookPage: React.FC<BookPageProps> = ({
                             {meta.label}
                         </span>
                     </div>
+                    <button
+                        onClick={onEdit}
+                        className="ml-auto flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-b-4 border-[#E5E5E5] bg-white px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#1899D6] transition-all hover:bg-[#DDF4FF] active:translate-y-0.5 active:border-b-2 dark:border-slate-600 dark:bg-slate-800"
+                    >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit page
+                    </button>
                 </div>
 
                 <QuillContent
@@ -99,7 +106,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                     />
                 ) : (
                     <p className="text-sm font-bold text-slate-400">
-                        No notes on this page yet — use the pencil below to jot some down.
+                        Nothing on this page yet — tap “Edit page” to write or paste its content.
                     </p>
                 )}
 

@@ -13,7 +13,8 @@ interface LmsState {
     updateCourse: (id: string, updates: Partial<Course>) => void;
     deleteCourse: (id: string) => void;
 
-    addLesson: (lesson: Omit<Lesson, 'id' | 'createdAt' | 'updatedAt' | 'order' | 'status'>) => void;
+    /** Adds a page at the end of its book, or right after `afterId` when given. */
+    addLesson: (lesson: Omit<Lesson, 'id' | 'createdAt' | 'updatedAt' | 'order' | 'status'>, afterId?: string | null) => void;
     updateLesson: (id: string, updates: Partial<Lesson>) => void;
     deleteLesson: (id: string) => void;
     reorderLesson: (id: string, direction: 'up' | 'down') => void;
@@ -73,22 +74,33 @@ export const useLmsStore = create<LmsState>()(
                 if (lessonError) console.error('Error deleting course lessons from Supabase:', lessonError);
             },
 
-            addLesson: (lessonData) => {
+            addLesson: (lessonData, afterId) => {
                 const now = new Date().toISOString();
-                const siblingOrders = get().lessons
+                // Page order with the new page slotted in, then renumbered 0..n-1
+                const siblings = get().lessons
                     .filter((l) => l.courseId === lessonData.courseId)
-                    .map((l) => l.order);
-                const nextOrder = siblingOrders.length > 0 ? Math.max(...siblingOrders) + 1 : 0;
+                    .sort((a, b) => a.order - b.order);
+                const afterIndex = afterId ? siblings.findIndex((l) => l.id === afterId) : -1;
+                const at = afterIndex >= 0 ? afterIndex + 1 : siblings.length;
 
+                const id = uuidv4();
                 const newLesson: Lesson = {
                     ...lessonData,
-                    id: uuidv4(),
+                    id,
                     status: 'not_started',
-                    order: nextOrder,
+                    order: 0,
                     createdAt: now,
                     updatedAt: now,
                 };
-                set((state) => ({ lessons: [...state.lessons, newLesson] }));
+                const ordered = [...siblings.slice(0, at), newLesson, ...siblings.slice(at)];
+                const orderById = new Map(ordered.map((l, i) => [l.id, i]));
+
+                set((state) => ({
+                    lessons: [...state.lessons, newLesson].map((l) => {
+                        const order = orderById.get(l.id);
+                        return order === undefined || order === l.order ? l : { ...l, order };
+                    }),
+                }));
             },
 
             updateLesson: (id, updates) => {

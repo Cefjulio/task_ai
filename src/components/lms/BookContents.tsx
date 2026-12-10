@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCheck, RotateCcw } from 'lucide-react';
 import { Course, Lesson, LessonStatus } from '@/types/Lms';
 import { QuillContent } from '@/components/ui/QuillContent';
@@ -7,6 +7,7 @@ import { DUO, DuoColor } from '@/utils/duoColors';
 import { PAPER_CLASS } from './bookStyles';
 import { UnitCard } from './UnitCard';
 import { groupIntoUnits } from './units';
+import { PageActions } from './pageActions';
 
 interface BookContentsProps {
     course: Course;
@@ -18,12 +19,14 @@ interface BookContentsProps {
     onToggleComplete: (lesson: Lesson) => void;
     onSetAllStatus: (status: LessonStatus) => void;
     className?: string;
+    actions: PageActions;
 }
 
 /** The left-hand page while reading: every unit stacked vertically, tap a lesson to turn to it. */
 export const BookContents: React.FC<BookContentsProps> = ({
-    course, lessons, activeId, bookmarkId, duo, onSelect, onToggleComplete, onSetAllStatus, className,
+    course, lessons, activeId, bookmarkId, duo, onSelect, onToggleComplete, onSetAllStatus, className, actions,
 }) => {
+    const [menuId, setMenuId] = useState<string | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const units = useMemo(() => groupIntoUnits(lessons), [lessons]);
     const completedCount = lessons.filter(l => l.status === 'completed').length;
@@ -82,7 +85,7 @@ export const BookContents: React.FC<BookContentsProps> = ({
 
             {lessons.length === 0 ? (
                 <p className="m-auto px-8 text-center text-sm font-bold text-slate-400">
-                    No lessons yet — add the first one to start this book.
+                    No pages yet — add the first one to start this book.
                 </p>
             ) : (
                 <div ref={listRef} className="custom-scrollbar relative flex-1 space-y-5 overflow-y-auto px-4 py-4">
@@ -96,6 +99,10 @@ export const BookContents: React.FC<BookContentsProps> = ({
                             bookmarkId={bookmarkId}
                             onOpen={onSelect}
                             onToggleComplete={onToggleComplete}
+                            actions={actions}
+                            menuId={menuId}
+                            onMenu={setMenuId}
+                            total={lessons.length}
                         />
                     ))}
                 </div>

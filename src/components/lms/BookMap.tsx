@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { BookOpen, Bookmark, CheckCheck, Play, Plus, RotateCcw, Trophy } from 'lucide-react';
 import { Course, Lesson, LessonStatus } from '@/types/Lms';
 import { cn } from '@/components/ui/Button';
@@ -6,6 +6,7 @@ import { DUO, DuoColor } from '@/utils/duoColors';
 import { PAPER_CLASS } from './bookStyles';
 import { UnitCard } from './UnitCard';
 import { groupIntoUnits } from './units';
+import { PageActions } from './pageActions';
 
 interface BookMapProps {
     course: Course;
@@ -19,12 +20,14 @@ interface BookMapProps {
     onToggleComplete: (lesson: Lesson) => void;
     onSetAllStatus: (status: LessonStatus) => void;
     onAddLesson: () => void;
+    actions: PageActions;
 }
 
 /** What you see when you open a book: every unit at a glance, a green ✓ / pink ✗ per lesson. */
 export const BookMap: React.FC<BookMapProps> = ({
-    course, lessons, duo, bookmarkId, continueId, continueFromBookmark, onOpen, onToggleComplete, onSetAllStatus, onAddLesson,
+    course, lessons, duo, bookmarkId, continueId, continueFromBookmark, onOpen, onToggleComplete, onSetAllStatus, onAddLesson, actions,
 }) => {
+    const [menuId, setMenuId] = useState<string | null>(null);
     const units = useMemo(() => groupIntoUnits(lessons), [lessons]);
     const completedCount = lessons.filter(l => l.status === 'completed').length;
     const finished = lessons.length > 0 && completedCount === lessons.length;
@@ -38,7 +41,7 @@ export const BookMap: React.FC<BookMapProps> = ({
                 <div>
                     <h3 className="text-xl font-black text-[#4B4B4B] dark:text-white">This book is empty</h3>
                     <p className="mt-1 max-w-xs text-sm font-bold text-slate-400">
-                        Every lesson you add shows up here in units of five, with a ✓ or ✗ to track it.
+                        Every page you add shows up here in units of five, with a ✓ or ✗ to track it.
                     </p>
                 </div>
                 <button
@@ -47,7 +50,7 @@ export const BookMap: React.FC<BookMapProps> = ({
                     style={{ backgroundColor: DUO.feather, borderColor: DUO.featherShade }}
                 >
                     <Plus className="h-4 w-4" />
-                    Add the first lesson
+                    Add the first page
                 </button>
             </div>
         );
@@ -98,13 +101,17 @@ export const BookMap: React.FC<BookMapProps> = ({
                         bookmarkId={bookmarkId}
                         onOpen={onOpen}
                         onToggleComplete={onToggleComplete}
+                        actions={actions}
+                        menuId={menuId}
+                        onMenu={setMenuId}
+                        total={lessons.length}
                     />
                 ))}
             </div>
 
             <p className="mt-6 flex items-center justify-center gap-2 text-xs font-bold text-slate-400">
                 <BookOpen className="h-3.5 w-3.5" />
-                Tap a lesson to open its page · tap the box to mark it done
+                Tap a page to read it · ⋮ to edit, move or delete · tap the box to mark it done
             </p>
         </div>
     );
