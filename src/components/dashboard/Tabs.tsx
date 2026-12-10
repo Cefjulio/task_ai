@@ -1,8 +1,10 @@
 import React from 'react';
 import { cn } from '@/components/ui/Button';
-import { Target, Zap, LayoutList, Shuffle, Dices, Heart, BookOpen } from 'lucide-react';
+import { Target, Zap, LayoutList, Shuffle, Dices, Heart, BookOpen, Car } from 'lucide-react';
+import { useGarageStore } from '@/store/garageStore';
+import { carHealth } from '@/components/garage/garageLogic';
 
-export type TabType = 'goals' | 'dynamic' | 'core-tasks' | 'random' | 'study-list' | 'health' | 'reading';
+export type TabType = 'goals' | 'dynamic' | 'core-tasks' | 'random' | 'study-list' | 'health' | 'reading' | 'garage';
 
 interface TabsProps {
     activeTab: TabType;
@@ -66,9 +68,21 @@ const TABS: { id: TabType; label: string; shortLabel: string; icon: React.ReactN
         color: 'text-rose-500',
         activeColor: 'text-rose-600 dark:text-rose-400',
     },
+    {
+        id: 'garage',
+        label: 'Garage',
+        shortLabel: 'Garage',
+        icon: <Car className="w-4 h-4" />,
+        color: 'text-sky-500',
+        activeColor: 'text-sky-600 dark:text-sky-400',
+    },
 ];
 
 export const Tabs: React.FC<TabsProps> = ({ activeTab, onTabChange }) => {
+    // Car maintenance that is overdue shows as a badge, whichever tab you are on
+    const cars = useGarageStore(s => s.cars);
+    const overdue = cars.reduce((sum, car) => sum + carHealth(car).overdue, 0);
+
     return (
         <div className="w-full overflow-x-auto pb-1 -mx-1 px-1">
             <div className="flex gap-2 min-w-max sm:min-w-0 sm:flex-wrap">
@@ -90,6 +104,11 @@ export const Tabs: React.FC<TabsProps> = ({ activeTab, onTabChange }) => {
                             </span>
                             <span className="hidden sm:inline">{tab.label}</span>
                             <span className="sm:hidden">{tab.shortLabel}</span>
+                            {tab.id === 'garage' && overdue > 0 && (
+                                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF4B4B] px-1.5 text-[11px] font-black text-white" aria-label={`${overdue} overdue`}>
+                                    {overdue}
+                                </span>
+                            )}
                         </button>
                     );
                 })}
