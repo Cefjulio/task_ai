@@ -11,12 +11,14 @@ import { Task } from '@/types/Task';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MotivationalBanner } from '@/components/dashboard/MotivationalBanner';
 import { DateFilter } from '@/components/tasks/DateFilter';
-import { Zap, Tags, Plus } from 'lucide-react';
+import { Zap, Tags, Plus, LogOut } from 'lucide-react';
 import { ManageTagsModal } from '@/components/tasks/ManageTagsModal';
 import { StudyHubPage } from './StudyHubPage';
 import { ReadingPage } from './ReadingPage';
 import { GoalsPage } from './GoalsPage';
 import { HealthPage } from './HealthPage';
+import { GaragePage } from './GaragePage';
+import { supabase } from '@/services/supabase/supabaseClient';
 import { DailyOrchestrator } from '@/components/daily/DailyOrchestrator';
 import { useNavStore } from '@/store/navStore';
 
@@ -44,8 +46,8 @@ export const Dashboard: React.FC = () => {
 
     const currentCategory = activeTab === 'random' ? 'random' : 'dynamic';
     const isCoreTab = activeTab === 'core-tasks';
-    const showDateFilter = !isCoreTab && activeTab !== 'study-list' && activeTab !== 'health' && activeTab !== 'goals' && activeTab !== 'reading';
-    const showCreateBtn = !isCoreTab && activeTab !== 'health' && activeTab !== 'reading' && activeTab !== 'study-list';
+    const showDateFilter = !isCoreTab && activeTab !== 'study-list' && activeTab !== 'health' && activeTab !== 'goals' && activeTab !== 'reading' && activeTab !== 'garage';
+    const showCreateBtn = !isCoreTab && activeTab !== 'health' && activeTab !== 'reading' && activeTab !== 'study-list' && activeTab !== 'garage';
 
     const createLabel =
         activeTab === 'goals' ? 'New Goal' :
@@ -99,6 +101,16 @@ export const Dashboard: React.FC = () => {
                             <Tags className="w-4.5 h-4.5" />
                         </button>
                         <ThemeToggle />
+                        <button
+                            onClick={() => {
+                                if (window.confirm('Sign out on this device?')) void supabase.auth.signOut({ scope: 'local' });
+                            }}
+                            className="p-2 text-slate-400 hover:text-primary hover:bg-primary/10 rounded-xl transition-colors"
+                            title="Sign out"
+                            aria-label="Sign out"
+                        >
+                            <LogOut className="w-4.5 h-4.5" />
+                        </button>
 
                         {/* Desktop create button */}
                         {showCreateBtn && (
@@ -134,12 +146,13 @@ export const Dashboard: React.FC = () => {
                         {activeTab === 'study-list' && <StudyHubPage />}
                         {activeTab === 'reading' && <ReadingPage />}
                         {activeTab === 'health' && <HealthPage />}
+                        {activeTab === 'garage' && <GaragePage />}
                     </motion.div>
                 </AnimatePresence>
             </main>
 
             {/* FABs */}
-            {!isCoreTab && activeTab !== 'study-list' && activeTab !== 'health' && activeTab !== 'reading' && (
+            {!isCoreTab && activeTab !== 'study-list' && activeTab !== 'health' && activeTab !== 'reading' && activeTab !== 'garage' && (
                 <FloatingActionButton onClick={handleCreate} category={currentCategory as 'dynamic' | 'random'} />
             )}
 
