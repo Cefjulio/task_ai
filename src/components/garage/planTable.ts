@@ -1,9 +1,9 @@
 import type { ServiceTier } from '../../types/Garage';
-import type { DueStatus, ItemDue } from './garageLogic';
+import { wasChecked, type DueStatus, type ItemDue } from './garageLogic';
 
 /** Sorting and filtering for the maintenance table. */
 
-export type ColumnId = 'done' | 'item' | 'category' | 'status' | 'nextDue' | 'lastDone' | 'every';
+export type ColumnId = 'item' | 'category' | 'status' | 'nextDue' | 'lastDone' | 'every';
 export type SortState = { column: ColumnId; ascending: boolean } | null;
 /** `item` is filtered by typed text; every other column by the values left ticked. */
 export type Filters = { item?: string } & Partial<Record<Exclude<ColumnId, 'item'>, string[]>>;
@@ -15,20 +15,28 @@ export const CATEGORY: Record<ServiceTier, string> = {
     major: 'Major',
     long: 'Long-life',
 };
-export const STATUS: Record<DueStatus, string> = { overdue: 'Overdue', soon: 'Due soon', unknown: 'Not logged', ok: 'Good' };
+
+/** Items worded "Change…" or "Replace…" are changed; anything else is simply done. */
+export const doneWord = (name: string): 'Changed' | 'Done' => (/^(change|replace)\b/i.test(name) ? 'Changed' : 'Done');
+
+/** Parts and fluids whose wear can't be judged by looking at them. */
+export const needsSchedule = (name: string): boolean => /engine oil|brake fluid|spark plug|timing belt/i.test(name);
+
+export const statusLabel = (due: ItemDue): string => {
+    if (due.status === 'overdue') return 'Overdue';
+    if (due.status === 'soon') return 'Due soon';
+    if (due.status === 'unknown') return 'Not done';
+    return wasChecked(due.last, due.item.id) ? 'Checked OK' : doneWord(due.item.name);
+};
 
 const CATEGORY_ORDER = Object.keys(CATEGORY);
-const STATUS_ORDER = Object.keys(STATUS);
-
-/** Done and not due again yet. */
-export const isDone = (due: ItemDue) => due.status === 'ok';
+const STATUS_ORDER: DueStatus[] = ['overdue', 'soon', 'unknown', 'ok'];
 
 const daysAgo = (day: string, today: string) => (Date.parse(today) - Date.parse(day)) / 86_400_000;
 
 const GROUPS: Record<Exclude<ColumnId, 'item' | 'every'>, string[]> = {
-    done: ['Not done', 'Done'],
     category: Object.values(CATEGORY),
-    status: Object.values(STATUS),
+    status: ['Overdue', 'Due soon', 'Not done', 'Checked OK', 'Changed', 'Done'],
     nextDue: ['Overdue', 'Within 30 days', 'Within 3 months', 'Later', 'Not known yet'],
     lastDone: ['Last 30 days', 'Last 6 months', 'Older', 'Never'],
 };
@@ -36,9 +44,8 @@ const GROUPS: Record<Exclude<ColumnId, 'item' | 'every'>, string[]> = {
 /** The value a row is filtered by in a column. */
 export const filterValue = (column: Exclude<ColumnId, 'item'>, due: ItemDue, today: string, unit: string): string => {
     switch (column) {
-        case 'done': return isDone(due) ? 'Done' : 'Not done';
         case 'category': return CATEGORY[due.item.tier];
-        case 'status': return STATUS[due.status];
+        case 'status': return statusLabel(due);
         case 'every': return intervalText(due, unit);
         case 'nextDue':
             if (due.status === 'overdue') return 'Overdue';
@@ -76,7 +83,6 @@ const dateKey = (column: 'nextDue' | 'lastDone', due: ItemDue): string | null =>
 
 const compare = (column: ColumnId, a: ItemDue, b: ItemDue): number => {
     switch (column) {
-        case 'done': return Number(isDone(a)) - Number(isDone(b));
         case 'item': return a.item.name.localeCompare(b.item.name);
         case 'category': return CATEGORY_ORDER.indexOf(a.item.tier) - CATEGORY_ORDER.indexOf(b.item.tier);
         case 'status': return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);

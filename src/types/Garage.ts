@@ -27,6 +27,7 @@ export interface ServiceRecord {
     date: string; // YYYY-MM-DD
     odometer: number | null;
     itemIds: string[];
+    checkedItemIds?: string[]; // those of itemIds that were inspected and left in place
     cost: number | null;
     shop: string;
     notes: string;

@@ -70,7 +70,6 @@ export const CarDetail: React.FC<{ car: Car; initialItemId: string | null; initi
                 <PlanTab
                     car={car}
                     highlightItemId={initialItemId}
-                    onLog={itemIds => setDraft({ itemIds })}
                     onEditItem={item => setItemForm({ item })}
                 />
             )}

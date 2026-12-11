@@ -31,7 +31,7 @@ export const HistoryTab: React.FC<{ car: Car; onLog: () => void; onEdit: (record
             </div>
 
             <button type="button" onClick={onLog} className={btn.blue}>
-                <Wrench className="h-4 w-4" /> Log work done
+                <Wrench className="h-4 w-4" /> Add repair or other work
             </button>
 
             {records.length === 0 && (

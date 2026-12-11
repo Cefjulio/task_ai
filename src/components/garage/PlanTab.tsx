@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Pencil, Plus, Wrench } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useGarageStore } from '@/store/garageStore';
 import type { Car, ServiceItem } from '@/types/Garage';
-import { carPlan, toDay, type ItemDue } from './garageLogic';
+import { carPlan, toDay, wasChecked, type ItemDue } from './garageLogic';
 import { defaultPlan } from './maintenanceTemplates';
 import { ColumnHeader } from './ColumnHeader';
-import { CATEGORY, filterOptions, intervalText, isDone, viewRows, type ColumnId, type Filters, type SortState } from './planTable';
-import { Chip, STATUS_STYLE, btn, card, dueText, num, prettyDate } from './ui';
+import { CATEGORY, filterOptions, intervalText, statusLabel, viewRows, type ColumnId, type Filters, type SortState } from './planTable';
+import { WorkRecorder } from './WorkRecorder';
+import { CHECKED_CHIP, Chip, STATUS_STYLE, btn, card, dueText, num, prettyDate } from './ui';
 
 const COLUMNS: { id: ColumnId; label: string; sort: [string, string] }[] = [
-    { id: 'done', label: 'Done', sort: ['Not done first', 'Done first'] },
     { id: 'item', label: 'Item', sort: ['A to Z', 'Z to A'] },
     { id: 'category', label: 'Category', sort: ['Minor to major', 'Major to minor'] },
     { id: 'status', label: 'Status', sort: ['Most urgent first', 'Least urgent first'] },
@@ -19,12 +19,11 @@ const COLUMNS: { id: ColumnId; label: string; sort: [string, string] }[] = [
     { id: 'every', label: 'Every', sort: ['Most often first', 'Least often first'] },
 ];
 
-// The tick box and the name stay in place while the rest of the table scrolls sideways
-const stickyDone = 'sticky left-0 z-10 w-[4.75rem] min-w-[4.75rem]';
-const stickyItem = 'sticky left-[4.75rem] z-10 w-36 min-w-36 sm:w-56 sm:min-w-56';
+// The name stays in place while the rest of the table scrolls sideways
+const stickyItem = 'sticky left-0 z-10 w-40 min-w-40 sm:w-60 sm:min-w-60';
 
-const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolean; onDone: () => void; onEdit: () => void }> = ({
-    car, due, today, highlighted, onDone, onEdit,
+const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolean; onEdit: () => void }> = ({
+    car, due, today, highlighted, onEdit,
 }) => {
     const ref = useRef<HTMLTableRowElement>(null);
     useEffect(() => {
@@ -32,30 +31,17 @@ const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolea
     }, [highlighted]);
 
     const style = STATUS_STYLE[due.status];
-    const done = isDone(due);
+    const checked = wasChecked(due.last, due.item.id);
     const fill = highlighted ? 'bg-[#DDF4FF] dark:bg-sky-950' : 'bg-white dark:bg-slate-900';
     const cell = 'border-t-2 border-[#E5E5E5] px-3 py-3 align-middle dark:border-slate-700';
 
     return (
         <tr ref={ref} className={fill}>
-            <td className={`${cell} ${stickyDone} ${fill}`}>
-                <button
-                    type="button"
-                    onClick={onDone}
-                    aria-pressed={done}
-                    aria-label={done ? `${due.item.name}: done. Log it again` : `Mark ${due.item.name} as done`}
-                    title={done ? 'Done. Press to log it again' : 'Mark as done'}
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl border-2 border-b-4 transition-all active:translate-y-0.5 active:border-b-2 ${done ? 'border-[#58A700] bg-[#58CC02] text-white' : 'bg-white text-transparent hover:text-slate-300 dark:bg-slate-900'}`}
-                    style={done ? undefined : { borderColor: style.base }}
-                >
-                    <Check className="h-5 w-5" strokeWidth={4} />
-                </button>
-            </td>
             <th scope="row" className={`${cell} ${stickyItem} ${fill} text-left text-sm font-extrabold text-slate-900 dark:text-white`}>
                 {due.item.name}
             </th>
             <td className={`${cell} whitespace-nowrap text-xs font-bold text-slate-500 dark:text-slate-400`}>{CATEGORY[due.item.tier]}</td>
-            <td className={cell}><Chip className={style.chip}>{style.label}</Chip></td>
+            <td className={cell}><Chip className={due.status === 'ok' && checked ? CHECKED_CHIP : style.chip}>{statusLabel(due)}</Chip></td>
             <td className={`${cell} min-w-44 text-xs font-bold text-slate-600 dark:text-slate-300`}>
                 {due.status === 'unknown' ? (
                     <span className="text-slate-300 dark:text-slate-600">—</span>
@@ -71,6 +57,7 @@ const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolea
                     <>
                         <span className="block">{prettyDate(due.last.date)}</span>
                         {due.last.odometer != null && <span className="block text-slate-400">{num(due.last.odometer)} {car.unit}</span>}
+                        {checked && <span className="block text-[#1479A8] dark:text-sky-300">checked only</span>}
                     </>
                 ) : (
                     <span className="text-slate-400">Never</span>
@@ -89,9 +76,8 @@ const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolea
 export const PlanTab: React.FC<{
     car: Car;
     highlightItemId: string | null;
-    onLog: (itemIds: string[]) => void;
     onEditItem: (item: ServiceItem | null) => void;
-}> = ({ car, highlightItemId, onLog, onEditItem }) => {
+}> = ({ car, highlightItemId, onEditItem }) => {
     const updateCar = useGarageStore(s => s.updateCar);
     const [filters, setFilters] = useState<Filters>({});
     const [sort, setSort] = useState<SortState>(null);
@@ -106,18 +92,15 @@ export const PlanTab: React.FC<{
 
     return (
         <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onLog([])} className={btn.blue}>
-                    <Wrench className="h-4 w-4" /> Log work done
-                </button>
-                <button type="button" onClick={() => onEditItem(null)} className={btn.plain}>
-                    <Plus className="h-4 w-4" /> Add item
-                </button>
+            <WorkRecorder car={car} />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <h3 className="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">All items</h3>
                 {(filtering || sort) && (
                     <button
                         type="button"
                         onClick={() => { setFilters({}); setSort(null); }}
-                        className="ml-auto text-xs font-extrabold text-[#1899D6] underline underline-offset-4"
+                        className="text-xs font-extrabold text-[#1899D6] underline underline-offset-4"
                     >
                         Showing {rows.length} of {plan.length} · Reset
                     </button>
@@ -135,7 +118,7 @@ export const PlanTab: React.FC<{
                                         key={id}
                                         scope="col"
                                         aria-sort={sort?.column === id ? (sort.ascending ? 'ascending' : 'descending') : undefined}
-                                        className={`px-3 py-2 text-left ${id === 'done' ? `${stickyDone} bg-white dark:bg-slate-900` : id === 'item' ? `${stickyItem} bg-white dark:bg-slate-900` : ''}`}
+                                        className={`px-3 py-2 text-left ${id === 'item' ? `${stickyItem} bg-white dark:bg-slate-900` : ''}`}
                                     >
                                         <ColumnHeader
                                             label={column.label}
@@ -169,7 +152,6 @@ export const PlanTab: React.FC<{
                                 due={due}
                                 today={today}
                                 highlighted={highlightItemId === due.item.id}
-                                onDone={() => onLog([due.item.id])}
                                 onEdit={() => onEditItem(due.item)}
                             />
                         ))}
@@ -184,9 +166,14 @@ export const PlanTab: React.FC<{
                 </table>
             </div>
 
-            <p className="text-xs font-bold text-slate-400">
-                Intervals are common starting points. Check your owner’s manual and edit any item that differs.
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => onEditItem(null)} className={btn.plain}>
+                    <Plus className="h-4 w-4" /> New custom item
+                </button>
+                <p className="min-w-48 flex-1 text-xs font-bold text-slate-400">
+                    Intervals are common starting points. Check your owner’s manual and edit any item that differs.
+                </p>
+            </div>
 
             {missing.length > 0 && (
                 <button
