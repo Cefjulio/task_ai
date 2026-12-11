@@ -1,146 +1,198 @@
-import React, { useState } from 'react';
-import { CheckCircle2, ChevronDown, Pencil, Plus, Wrench } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Pencil, Plus, Wrench } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useGarageStore } from '@/store/garageStore';
 import type { Car, ServiceItem } from '@/types/Garage';
 import { carPlan, toDay, type ItemDue } from './garageLogic';
 import { defaultPlan } from './maintenanceTemplates';
-import { Chip, STATUS_STYLE, TIERS, btn, card, dueText, num, prettyDate } from './ui';
+import { ColumnHeader } from './ColumnHeader';
+import { CATEGORY, filterOptions, intervalText, isDone, viewRows, type ColumnId, type Filters, type SortState } from './planTable';
+import { Chip, STATUS_STYLE, btn, card, dueText, num, prettyDate } from './ui';
 
-const intervalText = (due: ItemDue, unit: string) =>
-    [due.everyDistance && `${num(due.everyDistance)} ${unit}`, due.everyMonths && `${due.everyMonths} month${due.everyMonths === 1 ? '' : 's'}`]
-        .filter(Boolean)
-        .join(' or ');
+const COLUMNS: { id: ColumnId; label: string; sort: [string, string] }[] = [
+    { id: 'done', label: 'Done', sort: ['Not done first', 'Done first'] },
+    { id: 'item', label: 'Item', sort: ['A to Z', 'Z to A'] },
+    { id: 'category', label: 'Category', sort: ['Minor to major', 'Major to minor'] },
+    { id: 'status', label: 'Status', sort: ['Most urgent first', 'Least urgent first'] },
+    { id: 'nextDue', label: 'Next due', sort: ['Soonest first', 'Latest first'] },
+    { id: 'lastDone', label: 'Last done', sort: ['Oldest first', 'Newest first'] },
+    { id: 'every', label: 'Every', sort: ['Most often first', 'Least often first'] },
+];
 
-const PlanRow: React.FC<{
-    car: Car;
-    due: ItemDue;
-    open: boolean;
-    onToggle: () => void;
-    onDone: () => void;
-    onEdit: () => void;
-}> = ({ car, due, open, onToggle, onDone, onEdit }) => {
-    const [ticked, setTicked] = useState<number[]>([]);
+// The tick box and the name stay in place while the rest of the table scrolls sideways
+const stickyDone = 'sticky left-0 z-10 w-[4.75rem] min-w-[4.75rem]';
+const stickyItem = 'sticky left-[4.75rem] z-10 w-36 min-w-36 sm:w-56 sm:min-w-56';
+
+const Row: React.FC<{ car: Car; due: ItemDue; today: string; highlighted: boolean; onDone: () => void; onEdit: () => void }> = ({
+    car, due, today, highlighted, onDone, onEdit,
+}) => {
+    const ref = useRef<HTMLTableRowElement>(null);
+    useEffect(() => {
+        if (highlighted) ref.current?.scrollIntoView({ block: 'center' });
+    }, [highlighted]);
+
     const style = STATUS_STYLE[due.status];
-    const { item, last } = due;
+    const done = isDone(due);
+    const fill = highlighted ? 'bg-[#DDF4FF] dark:bg-sky-950' : 'bg-white dark:bg-slate-900';
+    const cell = 'border-t-2 border-[#E5E5E5] px-3 py-3 align-middle dark:border-slate-700';
 
     return (
-        <li className={`${card} overflow-hidden`}>
-            <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
-                <span className="h-10 w-2 shrink-0 rounded-full" style={{ background: style.base }} />
-                <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-extrabold text-slate-900 dark:text-white">{item.name}</span>
-                        <Chip className={style.chip}>{style.label}</Chip>
-                    </span>
-                    <span className="mt-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
-                        {dueText(due, car.unit, toDay())}
-                        {due.status !== 'unknown' && due.status !== 'overdue' && due.dueDate && ` · around ${prettyDate(due.dueDate)}`}
-                    </span>
-                    {due.status !== 'unknown' && (
-                        <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-slate-700">
-                            <span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(4, due.progress * 100))}%`, background: style.base }} />
-                        </span>
-                    )}
-                </span>
-                <ChevronDown className={`h-5 w-5 shrink-0 text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`} />
-            </button>
-
-            {open && (
-                <div className="space-y-3 border-t-2 border-[#E5E5E5] p-4 dark:border-slate-700">
-                    <p className="text-xs font-bold text-slate-400">
-                        {TIERS[item.tier]} · every {intervalText(due, car.unit)}
-                        {car.severe && item.severeSensitive && ' (shortened for severe driving)'}
-                    </p>
-                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                        {last
-                            ? `Last done ${prettyDate(last.date)}${last.odometer != null ? ` at ${num(last.odometer)} ${car.unit}` : ''}`
-                            : 'Never logged. A best guess of the date is fine; if you don’t know, treat it as due.'}
-                        {due.dueOdometer != null && ` · next at ${num(due.dueOdometer)} ${car.unit}`}
-                    </p>
-
-                    {item.steps.length > 0 && (
-                        <ul className="space-y-1">
-                            {item.steps.map((step, i) => (
-                                <li key={i}>
-                                    <label className="flex cursor-pointer items-start gap-3 rounded-xl px-1 py-1">
-                                        <input
-                                            type="checkbox"
-                                            checked={ticked.includes(i)}
-                                            onChange={() => setTicked(t => (t.includes(i) ? t.filter(x => x !== i) : [...t, i]))}
-                                            className="mt-0.5 h-5 w-5 shrink-0 accent-[#58CC02]"
-                                        />
-                                        <span className={`text-sm font-bold ${ticked.includes(i) ? 'text-slate-300 line-through dark:text-slate-600' : 'text-slate-700 dark:text-slate-200'}`}>
-                                            {step}
-                                        </span>
-                                    </label>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {item.parts && <p className="text-sm font-bold text-slate-600 dark:text-slate-300"><span className="text-slate-400">Parts: </span>{item.parts}</p>}
-                    {item.note && <p className="rounded-xl bg-[#DDF4FF] px-3 py-2 text-xs font-bold text-[#1479A8] dark:bg-sky-950 dark:text-sky-200">{item.note}</p>}
-
-                    <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => { setTicked([]); onDone(); }} className={btn.primary}>
-                            <CheckCircle2 className="h-4 w-4" /> Mark done
-                        </button>
-                        <button type="button" onClick={onEdit} className={btn.plain}>
-                            <Pencil className="h-4 w-4" /> Edit
-                        </button>
-                    </div>
-                </div>
-            )}
-        </li>
+        <tr ref={ref} className={fill}>
+            <td className={`${cell} ${stickyDone} ${fill}`}>
+                <button
+                    type="button"
+                    onClick={onDone}
+                    aria-pressed={done}
+                    aria-label={done ? `${due.item.name}: done. Log it again` : `Mark ${due.item.name} as done`}
+                    title={done ? 'Done. Press to log it again' : 'Mark as done'}
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl border-2 border-b-4 transition-all active:translate-y-0.5 active:border-b-2 ${done ? 'border-[#58A700] bg-[#58CC02] text-white' : 'bg-white text-transparent hover:text-slate-300 dark:bg-slate-900'}`}
+                    style={done ? undefined : { borderColor: style.base }}
+                >
+                    <Check className="h-5 w-5" strokeWidth={4} />
+                </button>
+            </td>
+            <th scope="row" className={`${cell} ${stickyItem} ${fill} text-left text-sm font-extrabold text-slate-900 dark:text-white`}>
+                {due.item.name}
+            </th>
+            <td className={`${cell} whitespace-nowrap text-xs font-bold text-slate-500 dark:text-slate-400`}>{CATEGORY[due.item.tier]}</td>
+            <td className={cell}><Chip className={style.chip}>{style.label}</Chip></td>
+            <td className={`${cell} min-w-44 text-xs font-bold text-slate-600 dark:text-slate-300`}>
+                {due.status === 'unknown' ? (
+                    <span className="text-slate-300 dark:text-slate-600">—</span>
+                ) : (
+                    <>
+                        <span className="block">{dueText(due, car.unit, today)}</span>
+                        {due.status !== 'overdue' && due.dueDate && <span className="block text-slate-400">around {prettyDate(due.dueDate)}</span>}
+                    </>
+                )}
+            </td>
+            <td className={`${cell} whitespace-nowrap text-xs font-bold text-slate-600 dark:text-slate-300`}>
+                {due.last ? (
+                    <>
+                        <span className="block">{prettyDate(due.last.date)}</span>
+                        {due.last.odometer != null && <span className="block text-slate-400">{num(due.last.odometer)} {car.unit}</span>}
+                    </>
+                ) : (
+                    <span className="text-slate-400">Never</span>
+                )}
+            </td>
+            <td className={`${cell} whitespace-nowrap text-xs font-bold text-slate-500 dark:text-slate-400`}>{intervalText(due, car.unit)}</td>
+            <td className={cell}>
+                <button type="button" onClick={onEdit} aria-label={`Edit ${due.item.name}`} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <Pencil className="h-4 w-4" />
+                </button>
+            </td>
+        </tr>
     );
 };
 
 export const PlanTab: React.FC<{
     car: Car;
-    openItemId: string | null;
-    setOpenItemId: (id: string | null) => void;
+    highlightItemId: string | null;
     onLog: (itemIds: string[]) => void;
     onEditItem: (item: ServiceItem | null) => void;
-}> = ({ car, openItemId, setOpenItemId, onLog, onEditItem }) => {
+}> = ({ car, highlightItemId, onLog, onEditItem }) => {
     const updateCar = useGarageStore(s => s.updateCar);
-    const plan = carPlan(car);
+    const [filters, setFilters] = useState<Filters>({});
+    const [sort, setSort] = useState<SortState>(null);
+
+    const today = toDay();
+    const plan = carPlan(car, today);
+    const rows = viewRows(plan, filters, sort, today, car.unit);
+    const filtering = !!filters.item?.trim() || Object.entries(filters).some(([key, value]) => key !== 'item' && value);
+
     const have = new Set(car.items.map(i => i.name));
     const missing = defaultPlan(car, uuidv4).filter(i => !have.has(i.name));
 
     return (
         <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => onLog([])} className={btn.blue}>
                     <Wrench className="h-4 w-4" /> Log work done
                 </button>
                 <button type="button" onClick={() => onEditItem(null)} className={btn.plain}>
                     <Plus className="h-4 w-4" /> Add item
                 </button>
+                {(filtering || sort) && (
+                    <button
+                        type="button"
+                        onClick={() => { setFilters({}); setSort(null); }}
+                        className="ml-auto text-xs font-extrabold text-[#1899D6] underline underline-offset-4"
+                    >
+                        Showing {rows.length} of {plan.length} · Reset
+                    </button>
+                )}
+            </div>
+
+            <div className={`${card} relative overflow-x-auto`}>
+                <table className="w-full border-separate border-spacing-0">
+                    <thead>
+                        <tr>
+                            {COLUMNS.map(column => {
+                                const { id } = column;
+                                return (
+                                    <th
+                                        key={id}
+                                        scope="col"
+                                        aria-sort={sort?.column === id ? (sort.ascending ? 'ascending' : 'descending') : undefined}
+                                        className={`px-3 py-2 text-left ${id === 'done' ? `${stickyDone} bg-white dark:bg-slate-900` : id === 'item' ? `${stickyItem} bg-white dark:bg-slate-900` : ''}`}
+                                    >
+                                        <ColumnHeader
+                                            label={column.label}
+                                            sortLabels={column.sort}
+                                            sorted={sort?.column === id ? (sort.ascending ? 'asc' : 'desc') : null}
+                                            onSort={ascending => setSort(ascending === null ? null : { column: id, ascending })}
+                                            {...(id === 'item'
+                                                ? {
+                                                    filtered: !!filters.item?.trim(),
+                                                    search: filters.item,
+                                                    onSearch: (text: string) => setFilters(f => ({ ...f, item: text })),
+                                                }
+                                                : {
+                                                    filtered: !!filters[id],
+                                                    options: filterOptions(id, plan, today, car.unit),
+                                                    chosen: filters[id],
+                                                    onChoose: (values: string[] | undefined) => setFilters(f => ({ ...f, [id]: values })),
+                                                })}
+                                        />
+                                    </th>
+                                );
+                            })}
+                            <th scope="col"><span className="sr-only">Edit</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map(due => (
+                            <Row
+                                key={due.item.id}
+                                car={car}
+                                due={due}
+                                today={today}
+                                highlighted={highlightItemId === due.item.id}
+                                onDone={() => onLog([due.item.id])}
+                                onEdit={() => onEditItem(due.item)}
+                            />
+                        ))}
+                        {rows.length === 0 && (
+                            <tr>
+                                <td colSpan={COLUMNS.length + 1} className="border-t-2 border-[#E5E5E5] p-6 text-center text-sm font-bold text-slate-400 dark:border-slate-700">
+                                    No items match these filters.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
             </div>
 
             <p className="text-xs font-bold text-slate-400">
-                These are common starting intervals. Check your owner’s manual and edit any item that differs.
+                Intervals are common starting points. Check your owner’s manual and edit any item that differs.
             </p>
-
-            <ul className="space-y-3">
-                {plan.map(due => (
-                    <PlanRow
-                        key={due.item.id}
-                        car={car}
-                        due={due}
-                        open={openItemId === due.item.id}
-                        onToggle={() => setOpenItemId(openItemId === due.item.id ? null : due.item.id)}
-                        onDone={() => onLog([due.item.id])}
-                        onEdit={() => onEditItem(due.item)}
-                    />
-                ))}
-            </ul>
 
             {missing.length > 0 && (
                 <button
                     type="button"
                     onClick={() => void updateCar(car.id, c => ({ ...c, items: [...c.items, ...missing] }))}
-                    className="text-xs font-extrabold text-[#1899D6] underline underline-offset-4"
+                    className="text-left text-xs font-extrabold text-[#1899D6] underline underline-offset-4"
                 >
                     Add {missing.length} suggested item{missing.length === 1 ? '' : 's'} not in this plan: {missing.map(i => i.name).join(', ')}
                 </button>

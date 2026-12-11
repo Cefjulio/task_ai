@@ -17,7 +17,6 @@ export const CarDetail: React.FC<{ car: Car; initialItemId: string | null; initi
     car, initialItemId, initialSection, onBack,
 }) => {
     const [section, setSection] = useState<Section>(initialSection);
-    const [openItemId, setOpenItemId] = useState<string | null>(initialItemId);
     const [draft, setDraft] = useState<RecordDraft | null>(null);
     const [itemForm, setItemForm] = useState<{ item: ServiceItem | null } | null>(null);
     const [editingCar, setEditingCar] = useState(false);
@@ -31,7 +30,7 @@ export const CarDetail: React.FC<{ car: Car; initialItemId: string | null; initi
     ];
 
     return (
-        <div className="mx-auto max-w-3xl space-y-4">
+        <div className="mx-auto max-w-5xl space-y-4">
             <div className="flex items-center gap-3">
                 <button type="button" onClick={onBack} aria-label="Back to all cars" className="rounded-2xl p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <ArrowLeft className="h-6 w-6" />
@@ -70,8 +69,7 @@ export const CarDetail: React.FC<{ car: Car; initialItemId: string | null; initi
             {section === 'plan' && (
                 <PlanTab
                     car={car}
-                    openItemId={openItemId}
-                    setOpenItemId={setOpenItemId}
+                    highlightItemId={initialItemId}
                     onLog={itemIds => setDraft({ itemIds })}
                     onEditItem={item => setItemForm({ item })}
                 />

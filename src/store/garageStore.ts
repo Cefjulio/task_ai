@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import toast from 'react-hot-toast';
 import { supabase } from '@/services/supabase/supabaseClient';
 import type { Car } from '@/types/Garage';
+import { currentName } from '@/components/garage/maintenanceTemplates';
 
 /**
  * Cars are stored one row each in `garage_cars`, so editing one never rewrites the others.
@@ -63,7 +64,10 @@ export const useGarageStore = create<GarageState>((set, get) => {
                 else if (get().status !== 'ready') set({ status: 'error' });
                 return;
             }
-            const cars = (data ?? []).map(row => row.data as Car).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+            const cars = (data ?? [])
+                .map(row => row.data as Car)
+                .map(car => ({ ...car, items: car.items.map(item => ({ ...item, name: currentName(item.name) })) }))
+                .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
             set({ cars, status: 'ready' });
         },
 
