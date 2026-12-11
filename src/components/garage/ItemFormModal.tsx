@@ -3,7 +3,8 @@ import { Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useGarageStore } from '@/store/garageStore';
 import type { Car, ServiceItem, ServiceTier } from '@/types/Garage';
-import { Field, Sheet, TIERS, btn, input } from './ui';
+import { CATEGORY } from './planTable';
+import { Field, Sheet, btn, input } from './ui';
 
 const toInterval = (text: string): number | null => {
     const n = Math.round(Number(text.replace(/[,\s]/g, '')));
@@ -79,13 +80,13 @@ export const ItemFormModal: React.FC<{ car: Car; item: ServiceItem | null; onClo
                 <Field label="Or months">
                     <input className={input} inputMode="numeric" value={months} onChange={e => setMonths(e.target.value)} />
                 </Field>
-                <Field label="Level">
+                <Field label="Category">
                     <select className={input} value={tier} onChange={e => setTier(e.target.value as ServiceTier)}>
-                        {Object.entries(TIERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        {Object.entries(CATEGORY).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
                 </Field>
             </div>
-            <Field label="What to do (one step per line)">
+            <Field label="How-to notes (optional, one step per line)" hint="Only shown here, not in the table">
                 <textarea className={`${input} min-h-32`} value={steps} onChange={e => setSteps(e.target.value)} />
             </Field>
             <Field label="Parts / fluids">

@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { ServiceTier } from '@/types/Garage';
 import { addMonths, daysBetween, type DueStatus, type ItemDue } from './garageLogic';
 
 /** Small shared pieces for the Garage screens. */
@@ -27,16 +26,8 @@ export const STATUS_STYLE: Record<DueStatus, { label: string; base: string; chip
     ok: { label: 'Good', base: '#58CC02', chip: 'bg-[#D7FFB8] text-[#3F7A00] dark:bg-green-950 dark:text-green-300' },
 };
 
-export const TIERS: Record<ServiceTier, string> = {
-    check: 'Quick check',
-    minor: 'Minor',
-    intermediate: 'Intermediate',
-    major: 'Major',
-    long: 'Long-life',
-};
-
 export const Chip: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${className}`}>
         {children}
     </span>
 );
