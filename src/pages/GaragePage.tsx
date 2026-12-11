@@ -33,11 +33,11 @@ const CarCard: React.FC<{ car: Car; onOpen: () => void }> = ({ car, onOpen }) =>
                     {health.overdue > 0 && <Chip className={STATUS_STYLE.overdue.chip}>{health.overdue} overdue</Chip>}
                     {health.soon > 0 && <Chip className={STATUS_STYLE.soon.chip}>{health.soon} due soon</Chip>}
                     {health.openIssues > 0 && <Chip className="bg-[#F3E3FF] text-[#7B3FB0] dark:bg-purple-950 dark:text-purple-200">{health.openIssues} problem{health.openIssues === 1 ? '' : 's'}</Chip>}
-                    {health.unknown > 0 && <Chip className={STATUS_STYLE.unknown.chip}>{health.unknown} not logged</Chip>}
+                    {health.unknown > 0 && <Chip className={STATUS_STYLE.unknown.chip}>{health.unknown} not done</Chip>}
                     {health.overdue + health.soon + health.unknown + health.openIssues === 0 && <Chip className={STATUS_STYLE.ok.chip}>All good</Chip>}
                 </span>
                 <span className="block text-xs font-bold text-slate-500 dark:text-slate-400">
-                    {next ? `Next: ${next.item.name} · ${dueText(next, car.unit, toDay())}` : 'Open it and log your last services to start the countdowns.'}
+                    {next ? `Next: ${next.item.name} · ${dueText(next, car.unit, toDay())}` : 'Open it and record what you’ve done to start the countdowns.'}
                 </span>
             </span>
         </button>

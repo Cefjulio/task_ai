@@ -85,11 +85,22 @@ export const effectiveInterval = (car: Pick<Car, 'severe'>, item: ServiceItem) =
     };
 };
 
-/** The most recent record that included this item. */
+/** The most recent record that included this item. On the same day, the one entered last wins a tie. */
 export const lastDone = (car: Car, itemId: string): ServiceRecord | null =>
     car.records
         .filter(r => r.itemIds.includes(itemId))
-        .sort((a, b) => b.date.localeCompare(a.date) || (b.odometer ?? 0) - (a.odometer ?? 0))[0] ?? null;
+        .reverse()
+        .sort((a, b) => b.date.localeCompare(a.date) || (a.odometer != null && b.odometer != null ? b.odometer - a.odometer : 0))[0] ?? null;
+
+/** True when that visit only inspected the item and found it fine. */
+export const wasChecked = (record: ServiceRecord | null, itemId: string): boolean => !!record?.checkedItemIds?.includes(itemId);
+
+/** "Rotate tires, Replace wiper blades (checked OK)" */
+export const workTitle = (items: ServiceItem[], itemIds: string[], checkedIds: string[]): string =>
+    items
+        .filter(i => itemIds.includes(i.id))
+        .map(i => (checkedIds.includes(i.id) ? `${i.name} (checked OK)` : i.name))
+        .join(', ');
 
 export const itemDue = (car: Car, item: ServiceItem, today: string = toDay()): ItemDue => {
     const { everyDistance, everyMonths } = effectiveInterval(car, item);
@@ -173,6 +184,28 @@ export const carHealth = (car: Car, today: string = toDay()): CarHealth => {
 export const odometerIsStale = (car: Car, today: string = toDay()): boolean => {
     const latest = latestReading(car);
     return !latest || daysBetween(latest.date, today) > 30;
+};
+
+// ── Entry form ────────────────────────────────────────────────────────────────
+
+export interface EntryNumbers {
+    reading: number | null;
+    price: number | null;
+    /** Set when the odometer would run backwards, which is usually a typo. */
+    lowerThan: OdometerReading | null;
+}
+
+/** Checks what was typed for a visit. Returns the problem as text, or the numbers. */
+export const readEntry = (car: Car, date: string, odometer: string, cost: string, today: string = toDay()): string | EntryNumbers => {
+    if (!date) return 'Pick the date it was done.';
+    if (date > today) return 'That date is in the future.';
+    const reading = odometer.trim() ? Number(odometer.replace(/[,\s]/g, '')) : null;
+    if (reading != null && !(Number.isFinite(reading) && reading >= 0)) return 'The odometer must be a number.';
+    const price = cost.trim() ? Number(cost.replace(/[,\s$]/g, '')) : null;
+    if (price != null && !(Number.isFinite(price) && price >= 0)) return 'The cost must be a number.';
+    const latest = latestReading(car);
+    const lowerThan = reading != null && latest && date >= latest.date && reading < latest.value ? latest : null;
+    return { reading, price, lowerThan };
 };
 
 // ── Changes ───────────────────────────────────────────────────────────────────

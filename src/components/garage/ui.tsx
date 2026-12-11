@@ -22,9 +22,11 @@ export const btn = {
 export const STATUS_STYLE: Record<DueStatus, { label: string; base: string; chip: string }> = {
     overdue: { label: 'Overdue', base: '#FF4B4B', chip: 'bg-[#FFDFE0] text-[#EA2B2B] dark:bg-red-950 dark:text-red-300' },
     soon: { label: 'Due soon', base: '#FF9600', chip: 'bg-[#FFE9C7] text-[#B86E00] dark:bg-orange-950 dark:text-orange-300' },
-    unknown: { label: 'Not logged', base: '#AFAFAF', chip: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
-    ok: { label: 'Good', base: '#58CC02', chip: 'bg-[#D7FFB8] text-[#3F7A00] dark:bg-green-950 dark:text-green-300' },
+    unknown: { label: 'Not done', base: '#AFAFAF', chip: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
+    ok: { label: 'Done', base: '#58CC02', chip: 'bg-[#D7FFB8] text-[#3F7A00] dark:bg-green-950 dark:text-green-300' },
 };
+
+export const CHECKED_CHIP = 'bg-[#DDF4FF] text-[#1479A8] dark:bg-sky-950 dark:text-sky-200';
 
 export const Chip: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
     <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${className}`}>
@@ -96,7 +98,7 @@ const span = (days: number) => {
 
 /** "In 1,200 mi or 3 months" / "Overdue by 400 mi" */
 export const dueText = (due: ItemDue, unit: string, today: string): string => {
-    if (due.status === 'unknown') return 'Log when it was last done to start the countdown';
+    if (due.status === 'unknown') return 'Not done yet';
     const timeLeft = due.everyMonths && due.last ? daysFrom(today, due.last.date, due.everyMonths) : null;
     const left = due.distanceLeft;
     if (due.status === 'overdue') {
