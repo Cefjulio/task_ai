@@ -1,0 +1,39 @@
+{
+  "id": "./",
+  "name": "Taskify",
+  "short_name": "Taskify",
+  "description": "Your tasks, Focus, random tasks and study in one place",
+  "start_url": "./?view=mini",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F0F4F8",
+  "theme_color": "#1CB0F6",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today",
+      "short_name": "Today",
+      "description": "Daily Core and today's Focus",
+      "url": "./?view=mini&tab=today",
+      "icons": [{ "src": "icons/shortcut-today.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Random tasks",
+      "short_name": "Random",
+      "url": "./?view=mini&tab=random",
+      "icons": [{ "src": "icons/shortcut-random.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Study",
+      "short_name": "Study",
+      "description": "Today's study picks",
+      "url": "./?view=mini&tab=study",
+      "icons": [{ "src": "icons/shortcut-study.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
