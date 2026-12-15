@@ -11,7 +11,7 @@ import { Task } from '@/types/Task';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MotivationalBanner } from '@/components/dashboard/MotivationalBanner';
 import { DateFilter } from '@/components/tasks/DateFilter';
-import { Zap, Tags, Plus, LogOut } from 'lucide-react';
+import { Zap, Tags, Plus, LogOut, Smartphone } from 'lucide-react';
 import { ManageTagsModal } from '@/components/tasks/ManageTagsModal';
 import { StudyHubPage } from './StudyHubPage';
 import { ReadingPage } from './ReadingPage';
@@ -22,7 +22,7 @@ import { supabase } from '@/services/supabase/supabaseClient';
 import { DailyOrchestrator } from '@/components/daily/DailyOrchestrator';
 import { useNavStore } from '@/store/navStore';
 
-export const Dashboard: React.FC = () => {
+export const Dashboard: React.FC<{ onOpenMini?: () => void }> = ({ onOpenMini }) => {
     const [activeTab, setActiveTab] = useState<TabType>('goals');
     const [isModalOpen, setModalOpen] = useState(false);
     const [isTagsModalOpen, setTagsModalOpen] = useState(false);
@@ -101,6 +101,16 @@ export const Dashboard: React.FC = () => {
                             <Tags className="w-4.5 h-4.5" />
                         </button>
                         <ThemeToggle />
+                        {onOpenMini && (
+                            <button
+                                onClick={onOpenMini}
+                                className="p-2 text-slate-400 hover:text-primary hover:bg-primary/10 rounded-xl transition-colors"
+                                title="Mini view"
+                                aria-label="Mini view"
+                            >
+                                <Smartphone className="w-4.5 h-4.5" />
+                            </button>
+                        )}
                         <button
                             onClick={() => {
                                 if (window.confirm('Sign out on this device?')) void supabase.auth.signOut({ scope: 'local' });
