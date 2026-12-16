@@ -90,7 +90,7 @@ export const MiniApp: React.FC<{ onOpenFull: () => void }> = ({ onOpenFull }) =>
                     <>
                         {tab === 'today' && <TodayTab onEdit={edit} />}
                         {tab === 'random' && <RandomTab onEdit={edit} />}
-                        {tab === 'study' && <StudyTab onOpenFull={onOpenFull} />}
+                        {tab === 'study' && <StudyTab onOpenFull={onOpenFull} onGoToday={() => choose('today')} />}
                     </>
                 )}
             </main>
