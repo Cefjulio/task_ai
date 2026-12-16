@@ -69,7 +69,8 @@ export const Dashboard: React.FC<{ onOpenMini?: () => void }> = ({ onOpenMini })
 
             {/* Sticky header */}
             <header className="px-4 sm:px-6 md:px-10 xl:px-20 2xl:px-28 pt-4 pb-3 sticky top-0 bg-background-light/90 dark:bg-background-dark/90 backdrop-blur-xl z-20 border-b border-slate-200/60 dark:border-slate-800/60 shadow-sm transition-all duration-300">
-                <div className="flex items-center justify-between gap-3">
+                {/* Below large screens the date picker takes its own row, so it never pushes the buttons off screen */}
+                <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
 
                     {/* Logo */}
                     <div className="flex items-center gap-3 shrink-0">
@@ -86,7 +87,7 @@ export const Dashboard: React.FC<{ onOpenMini?: () => void }> = ({ onOpenMini })
 
                     {/* Date filter (center, only on relevant tabs) */}
                     {showDateFilter && (
-                        <div className="flex-1 max-w-xs sm:max-w-sm mx-2">
+                        <div className="order-last w-full min-w-0 lg:order-none lg:mx-2 lg:w-auto lg:max-w-sm lg:flex-1">
                             <DateFilter />
                         </div>
                     )}
@@ -104,11 +105,12 @@ export const Dashboard: React.FC<{ onOpenMini?: () => void }> = ({ onOpenMini })
                         {onOpenMini && (
                             <button
                                 onClick={onOpenMini}
-                                className="p-2 text-slate-400 hover:text-primary hover:bg-primary/10 rounded-xl transition-colors"
-                                title="Mini view"
+                                className="flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-primary transition-colors hover:bg-primary/20"
+                                title="Back to the Mini view"
                                 aria-label="Mini view"
                             >
-                                <Smartphone className="w-4.5 h-4.5" />
+                                <Smartphone className="w-4 h-4" />
+                                Mini
                             </button>
                         )}
                         <button

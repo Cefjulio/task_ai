@@ -47,7 +47,7 @@ export const DateFilter: React.FC = () => {
     const daysRange = [-3, -2, -1, 0, 1, 2, 3].map(offset => addDays(current, offset));
 
     return (
-        <div className="flex flex-col items-center gap-4 w-full max-w-sm mx-auto animate-in fade-in slide-in-from-top-4 duration-500">
+        <div className="flex flex-col items-center gap-2 sm:gap-4 w-full max-w-sm mx-auto animate-in fade-in slide-in-from-top-4 duration-500">
             {/* Hidden native date input */}
             <input
                 type="date"
@@ -87,7 +87,7 @@ export const DateFilter: React.FC = () => {
                 </button>
             </div>
 
-            <div className="flex justify-center gap-3 w-full px-2 overflow-x-auto pb-1 no-scrollbar select-none">
+            <div className="flex justify-center gap-1.5 w-full px-2 py-1 select-none">
                 {daysRange.map((date, i) => {
                     const isSelected = isSameDay(date, current);
                     const isToday = isSameDay(date, new Date());
@@ -97,7 +97,7 @@ export const DateFilter: React.FC = () => {
                         <button
                             key={i}
                             onClick={() => setSelectedDate(fmtDate)}
-                            className={`flex flex-col items-center min-w-[48px] py-2.5 rounded-[20px] transition-all duration-500 ${isSelected
+                            className={`flex min-w-0 flex-1 flex-col items-center py-1.5 sm:py-2.5 rounded-[20px] transition-all duration-500 ${isSelected
                                 ? 'bg-primary text-white shadow-xl shadow-primary/30 scale-110 ring-4 ring-primary/10 z-10'
                                 : 'bg-white/50 dark:bg-slate-950/50 text-slate-400 dark:text-slate-500 border border-slate-100/50 dark:border-slate-800/50 hover:border-primary/40 hover:text-slate-600 dark:hover:text-slate-300'
                                 }`}
