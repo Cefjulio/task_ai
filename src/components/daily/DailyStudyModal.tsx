@@ -71,7 +71,7 @@ const SlotCard: React.FC<SlotCardProps> = ({ accent, label, icon, done, onUndo, 
     </motion.div>
 );
 
-export const EmptySlot: React.FC<{ accent: string; label: string; icon: React.ReactNode; message: string }> = ({ accent, label, icon, message }) => (
+const EmptySlot: React.FC<{ accent: string; label: string; icon: React.ReactNode; message: string }> = ({ accent, label, icon, message }) => (
     <div className="flex flex-col gap-3 rounded-3xl border-2 border-dashed border-slate-200 p-5 dark:border-slate-700">
         <span className="inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider" style={{ backgroundColor: `${accent}1c`, color: accent }}>
             {icon}
@@ -90,7 +90,7 @@ interface RouletteSlotProps {
     onUndo: () => void;
 }
 
-export const RouletteSlot: React.FC<RouletteSlotProps> = ({ item, done, onComplete, onUndo }) => {
+const RouletteSlot: React.FC<RouletteSlotProps> = ({ item, done, onComplete, onUndo }) => {
     const [showPreview, setShowPreview] = useState(false);
     const meta = TYPE_META[item.contentType] ?? TYPE_META.webpage;
     const description = stripHtml(item.description || '');
@@ -154,7 +154,7 @@ interface LessonSlotProps {
     onOpenInBook: () => void;
 }
 
-export const LessonSlot: React.FC<LessonSlotProps> = ({ lesson, course, done, onComplete, onUndo, onOpenInBook }) => {
+const LessonSlot: React.FC<LessonSlotProps> = ({ lesson, course, done, onComplete, onUndo, onOpenInBook }) => {
     const [showPreview, setShowPreview] = useState(false);
     const accent = course?.color || '#8b5cf6';
     const notes = stripHtml(lesson.content || '');

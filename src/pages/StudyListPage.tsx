@@ -185,7 +185,7 @@ export const StudyListPage: React.FC<StudyListPageProps> = ({ onEdit }) => {
                 </div>
 
                 {/* Priority filters */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Priority:</span>
                     {PRIORITY_FILTERS.map(f => (
                         <button

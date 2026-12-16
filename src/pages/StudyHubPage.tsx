@@ -78,7 +78,7 @@ export const StudyHubPage: React.FC = () => {
                     {/* Mobile FAB */}
                     <button
                         onClick={handleStudyCreate}
-                        className="fixed bottom-6 right-5 sm:bottom-8 sm:right-8 md:hidden text-white p-4 rounded-full z-40 bg-indigo-500 border-b-4 border-indigo-700 shadow-lg shadow-indigo-500/30 active:border-b-2 active:translate-y-0.5 transition-all duration-150"
+                        className="fixed bottom-[var(--fab-bottom,1.5rem)] right-5 sm:bottom-[var(--fab-bottom,2rem)] sm:right-8 md:hidden text-white p-4 rounded-full z-40 bg-indigo-500 border-b-4 border-indigo-700 shadow-lg shadow-indigo-500/30 active:border-b-2 active:translate-y-0.5 transition-all duration-150"
                         aria-label="Create new study item"
                     >
                         <div className="relative w-7 h-7 flex items-center justify-center">

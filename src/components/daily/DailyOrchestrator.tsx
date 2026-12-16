@@ -23,7 +23,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Decides what the daily modals should be doing: today's goal/plan reminder first, then today's two study picks.
  * Everything it decides is saved through the daily store, so it survives reloads and (once synced) devices.
  */
-export const DailyOrchestrator: React.FC = () => {
+export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly = false }) => {
     const goals = useTaskStore(s => s.goals);
     const plans = useTaskStore(s => s.plans);
     const studyItems = useStudyStore(s => s.studyItems);
@@ -69,8 +69,9 @@ export const DailyOrchestrator: React.FC = () => {
     // ── Daily reminder (goal / plan) ──
     const displays = useMemo(() => buildReminderDisplays(goals, plans), [goals, plans]);
     const reminder = useMemo(
-        () => (hydrated ? resolveReminder(reminderState, displays, today) : null),
-        [hydrated, reminderState, displays, today]
+        // `studyOnly` (the phone app's Study tab) leaves the goal / plan reminder alone
+        () => (hydrated && !studyOnly ? resolveReminder(reminderState, displays, today) : null),
+        [hydrated, studyOnly, reminderState, displays, today]
     );
     useEffect(() => {
         if (reminder && !same(reminder.state, reminderState)) setReminder(reminder.state);
