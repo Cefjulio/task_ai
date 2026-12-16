@@ -60,7 +60,7 @@ export const MiniApp: React.FC<{ onOpenFull: () => void }> = ({ onOpenFull }) =>
     const create = () => { setEditing(null); setFormOpen(true); };
 
     return (
-        <div className="min-h-screen bg-background-light pb-32 dark:bg-background-dark">
+        <div className="min-h-screen bg-background-light pb-44 [--fab-bottom:6rem] dark:bg-background-dark">
             <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200/60 bg-background-light/90 px-4 py-3 backdrop-blur-xl dark:border-slate-800/60 dark:bg-background-dark/90">
                 <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl border-b-4 border-primary-dark bg-primary">
@@ -90,7 +90,7 @@ export const MiniApp: React.FC<{ onOpenFull: () => void }> = ({ onOpenFull }) =>
                     <>
                         {tab === 'today' && <TodayTab onEdit={edit} />}
                         {tab === 'random' && <RandomTab onEdit={edit} />}
-                        {tab === 'study' && <StudyTab onOpenFull={onOpenFull} onGoToday={() => choose('today')} />}
+                        {tab === 'study' && <StudyTab />}
                     </>
                 )}
             </main>

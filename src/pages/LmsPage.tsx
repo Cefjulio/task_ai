@@ -267,7 +267,7 @@ export const LmsPage: React.FC = () => {
             {/* Mobile FAB */}
             <button
                 onClick={handleCreateCourse}
-                className="fixed bottom-6 right-5 sm:bottom-8 sm:right-8 md:hidden text-white p-4 rounded-full z-40 bg-violet-500 border-b-4 border-violet-700 shadow-lg shadow-violet-500/30 active:border-b-2 active:translate-y-0.5 transition-all duration-150"
+                className="fixed bottom-[var(--fab-bottom,1.5rem)] right-5 sm:bottom-[var(--fab-bottom,2rem)] sm:right-8 md:hidden text-white p-4 rounded-full z-40 bg-violet-500 border-b-4 border-violet-700 shadow-lg shadow-violet-500/30 active:border-b-2 active:translate-y-0.5 transition-all duration-150"
                 aria-label="Create new course"
             >
                 <div className="relative w-7 h-7 flex items-center justify-center">

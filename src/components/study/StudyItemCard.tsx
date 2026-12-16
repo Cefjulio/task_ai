@@ -75,7 +75,8 @@ export const StudyItemCard: React.FC<StudyItemCardProps> = ({
                 isReviewed && "bg-slate-50 dark:bg-slate-900/50 border-teal-200 dark:border-teal-900/50 opacity-80"
             )}
         >
-            <div className="flex justify-between items-start gap-4">
+            {/* On phones the buttons go under the title, which would otherwise be squeezed to a few letters */}
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5">
                         {renderContentIcon()}
@@ -120,17 +121,17 @@ export const StudyItemCard: React.FC<StudyItemCardProps> = ({
                     </div>
                 </div>
 
-                <div className="flex flex-col items-end shrink-0 gap-1 mt-1 text-right">
+                <div className="flex shrink-0 items-center justify-between gap-2 text-right sm:mt-1 sm:flex-col sm:items-end sm:gap-1">
                     <div className="inline-flex flex-col items-end bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
                         <span className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-widest">
                             {item.completionPercentage}%
                         </span>
-                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="whitespace-nowrap text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                             Page: {item.lastPageRead || '—'}
                         </span>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-1 mt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-1 sm:mt-2">
                         {/* Study Now */}
                         {onStudyNow && (
                             <button
