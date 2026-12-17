@@ -5,6 +5,8 @@ import { useStudyStore } from '@/store/studyStore';
 import { useLmsStore } from '@/store/lmsStore';
 import { useDailyStore } from '@/store/dailyStore';
 import { useNavStore } from '@/store/navStore';
+import { useFlashcardStore } from '@/store/flashcardStore';
+import { RESCUE_SIZE } from '@/components/flashcards/flashcardLogic';
 import { useHydrated } from '@/hooks/useHydrated';
 import { StudyItem } from '@/types/StudyItem';
 import { buildReminderDisplays } from '@/utils/reminderDisplay';
@@ -94,7 +96,15 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
     const course = lesson ? courses.find(c => c.id === lesson.courseId) ?? null : null;
     const rouletteDone = rouletteItem ? isStudyItemDone(rouletteItem) : false;
     const lessonDone = lesson ? lesson.status === 'completed' : false;
-    const pending = (rouletteItem && !rouletteDone ? 1 : 0) + (lesson && !lessonDone ? 1 : 0);
+
+    // ── Rescue Deck (flash cards from every deck) ──
+    const flashStatus = useFlashcardStore(s => s.status);
+    const toRescue = useFlashcardStore(s => s.cards.filter(c => c.status === 'new' || c.status === 'unknown').length);
+    const rescueDone = useFlashcardStore(s => s.stats.rescueDoneOn === today);
+    const flashPlaying = useFlashcardStore(s => s.playing);
+    const hasRescue = flashStatus === 'ready' && (toRescue > 0 || rescueDone);
+
+    const pending = (rouletteItem && !rouletteDone ? 1 : 0) + (lesson && !lessonDone ? 1 : 0) + (hasRescue && !rescueDone ? 1 : 0);
 
     const reminderToShow = reminder?.show ?? null;
     const studyEligible = hydrated && !reminderToShow && pending > 0 && !isSnoozed(studyState, now);
@@ -122,19 +132,20 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
     };
 
     const finishedDay = () => celebrateMilestone("Today's study is done — see you tomorrow! 🎓");
+    const rescuePending = hasRescue && !rescueDone;
 
     const completeRoulette = (origin: HTMLElement) => {
         if (!rouletteItem) return;
         markStudyItemStatus(rouletteItem.id, 'reviewed');
         celebrate('task', origin);
-        if (!lesson || lessonDone) finishedDay();
+        if ((!lesson || lessonDone) && !rescuePending) finishedDay();
     };
 
     const completeLesson = (origin: HTMLElement) => {
         if (!lesson) return;
         setLessonStatus(lesson.id, 'completed');
         celebrate('task', origin);
-        if (!rouletteItem || rouletteDone) finishedDay();
+        if ((!rouletteItem || rouletteDone) && !rescuePending) finishedDay();
     };
 
     const openInBook = () => {
@@ -143,7 +154,13 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
         setStudyOpen(false);
     };
 
-    const showStudy = studyOpen && !reminderToShow && (rouletteItem || lesson);
+    const startRescue = () => {
+        useNavStore.getState().go({ tab: 'study-list', studySubTab: 'flashcards', flashcards: 'rescue' });
+        setStudyOpen(false);
+    };
+
+    // Never pop up over a study screen that is already open
+    const showStudy = studyOpen && !reminderToShow && !flashPlaying && (rouletteItem || lesson || hasRescue);
 
     return (
         <AnimatePresence mode="wait">
@@ -170,6 +187,7 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
                     onOpenInBook={openInBook}
                     onSnooze={handleSnooze}
                     onClose={() => setStudyOpen(false)}
+                    rescue={hasRescue ? { cards: Math.min(toRescue, RESCUE_SIZE), done: rescueDone, onStart: startRescue } : null}
                 />
             ) : null}
         </AnimatePresence>

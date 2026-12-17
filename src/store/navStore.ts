@@ -4,7 +4,9 @@ import type { TabType } from '@/components/dashboard/Tabs';
 export interface NavRequest {
     tab: TabType;
     /** Study Hub sub-tab to land on. */
-    studySubTab?: 'roulette' | 'lms';
+    studySubTab?: 'roulette' | 'lms' | 'flashcards';
+    /** Start the Rescue Deck straight away. */
+    flashcards?: 'rescue';
     /** Open this course (book) and jump to this lesson. */
     courseId?: string;
     lessonId?: string;
