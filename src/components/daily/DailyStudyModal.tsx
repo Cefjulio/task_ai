@@ -90,6 +90,30 @@ interface RouletteSlotProps {
     onUndo: () => void;
 }
 
+export interface RescueSlotInfo {
+    cards: number;
+    done: boolean;
+    onStart: () => void;
+}
+
+const RescueSlot: React.FC<RescueSlotInfo> = ({ cards, done, onStart }) => (
+    <div
+        className="flex min-w-0 flex-col gap-2 rounded-3xl border-2 p-5 md:col-span-2"
+        style={{ borderColor: done ? '#58CC02' : '#FFB3B3' }}
+    >
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">
+            <span aria-hidden>🛟</span> Rescue Deck
+        </span>
+        <p className="text-lg font-black leading-snug text-slate-900 dark:text-white">
+            {done ? 'Rescued for today!' : `${cards} flash card${cards === 1 ? '' : 's'} you don’t know yet`}
+        </p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Picked from all your decks, so none gets forgotten.</p>
+        <button onClick={onStart} className={cn(primaryButton, 'mt-1 w-full border-rose-700 bg-rose-500')}>
+            {done ? 'Play again' : 'Start'}
+        </button>
+    </div>
+);
+
 const RouletteSlot: React.FC<RouletteSlotProps> = ({ item, done, onComplete, onUndo }) => {
     const [showPreview, setShowPreview] = useState(false);
     const meta = TYPE_META[item.contentType] ?? TYPE_META.webpage;
@@ -225,15 +249,17 @@ interface DailyStudyModalProps {
     onSnooze: () => void;
     /** Only reachable once there is nothing left to do today. */
     onClose: () => void;
+    /** The flash card pick, when there are cards to rescue. */
+    rescue?: RescueSlotInfo | null;
 }
 
 export const DailyStudyModal: React.FC<DailyStudyModalProps> = ({
     rouletteItem, rouletteDone, lesson, lessonDone, course,
-    onCompleteRoulette, onUndoRoulette, onCompleteLesson, onUndoLesson, onOpenInBook, onSnooze, onClose,
+    onCompleteRoulette, onUndoRoulette, onCompleteLesson, onUndoLesson, onOpenInBook, onSnooze, onClose, rescue,
 }) => {
     useEffect(() => { dailyFx.studyAppears(); }, []);
 
-    const slots = [rouletteItem && { done: rouletteDone }, lesson && { done: lessonDone }].filter(Boolean) as { done: boolean }[];
+    const slots = [rouletteItem && { done: rouletteDone }, lesson && { done: lessonDone }, rescue && { done: rescue.done }].filter(Boolean) as { done: boolean }[];
     const doneCount = slots.filter(s => s.done).length;
     const allDone = slots.length > 0 && doneCount === slots.length;
 
@@ -286,6 +312,7 @@ export const DailyStudyModal: React.FC<DailyStudyModalProps> = ({
                     ) : (
                         <EmptySlot accent="#8b5cf6" label="LMS lesson" icon={<GraduationCap className="h-3.5 w-3.5" />} message="No unfinished lessons — add lessons to your LMS books." />
                     )}
+                    {rescue && <RescueSlot {...rescue} />}
                 </div>
             </div>
 
