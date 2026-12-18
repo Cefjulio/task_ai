@@ -5,6 +5,7 @@ import type { CardMark, Deck, Flashcard, StudySession, StudyStats } from '@/type
 import { emptyStats, recordAnswer, schedule, streak } from '@/components/flashcards/flashcardLogic';
 import { todayStr } from '@/utils/dailyLogic';
 import { celebrateMilestone } from '@/utils/celebrate';
+import { repairQuotes } from '@/components/flashcards/csv';
 
 /**
  * Decks and cards are stored one row each, so answering a card only rewrites that card.
@@ -123,13 +124,20 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
                 if (row.key === 'stats') stats = { ...stats, ...row.data };
                 else if (String(row.key).startsWith('session:')) sessions[row.data.key] = row.data;
             }
-            set({
-                status: 'ready',
-                stats,
-                sessions,
-                decks: decks.rows.map(r => r.data as Deck).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-                cards: cards.rows.map(r => r.data as Flashcard).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt)),
-            });
+            const allDecks = decks.rows.map(r => r.data as Deck).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            const allCards = cards.rows.map(r => r.data as Flashcard).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+            set({ status: 'ready', stats, sessions, decks: allDecks, cards: allCards });
+
+            // Mend text from an earlier import that wrote quotation marks as "%22"
+            for (const deck of allDecks) {
+                const title = repairQuotes(deck.title);
+                const description = repairQuotes(deck.description);
+                if (title !== deck.title || description !== deck.description) void get().saveDeck({ ...deck, title, description });
+            }
+            const mended = allCards
+                .map(c => ({ ...c, front: repairQuotes(c.front), back: repairQuotes(c.back) }))
+                .filter((c, i) => c.front !== allCards[i].front || c.back !== allCards[i].back);
+            if (mended.length) void get().saveCards(mended);
         },
 
         saveDeck: deck => {

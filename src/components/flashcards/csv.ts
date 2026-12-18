@@ -79,7 +79,13 @@ export function csvToCards(rows: string[][]): { cards: CsvCard[]; skipped: numbe
     return { cards, skipped };
 }
 
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '%22');
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * An earlier version of the import wrote a quotation mark as "%22" in the text.
+ * Puts the quotation marks back, in the text only (never in picture links).
+ */
+export const repairQuotes = (html: string): string => html.replace(/>([^<]*%22[^<]*)</g, (_, text: string) => `>${text.replace(/%22/g, '&quot;')}<`);
 
 /** Imported text is always shown as text, never run as markup. */
 export function sideHtml(text: string, image: string): string {
