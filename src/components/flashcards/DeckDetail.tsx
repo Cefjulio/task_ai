@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, FileUp, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/components/ui/Button';
 import { useTaskStore } from '@/store/taskStore';
@@ -60,6 +60,8 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
     const [shuffled, setShuffled] = useState(true);
     const [reverse, setReverse] = useState(false);
     const [shown, setShown] = useState(PAGE);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const selectAllBox = useRef<HTMLInputElement>(null);
 
     const stats = deckStats(cards);
     const color = colorOf(deck.color);
@@ -70,6 +72,34 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
     const start = () => {
         const ids = pool.map(c => c.id);
         onStart({ key: `deck:${deck.id}`, queue: shuffled ? shuffle(ids) : ids, done: 0, matchPending: false, reverse, startedAt: new Date().toISOString() });
+    };
+
+    // Only cards that still exist count as ticked (one may have been deleted on another device)
+    const ticked = cards.filter(c => selected.has(c.id));
+    const allTicked = cards.length > 0 && ticked.length === cards.length;
+
+    useEffect(() => {
+        if (selectAllBox.current) selectAllBox.current.indeterminate = ticked.length > 0 && !allTicked;
+    });
+
+    const tick = (id: string) => setSelected(current => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
+    const tickAll = () => setSelected(allTicked ? new Set() : new Set(cards.map(c => c.id)));
+
+    const deleteTicked = () => {
+        const n = ticked.length;
+        const everything = n === cards.length;
+        const message = everything
+            ? `Delete all ${n} card${n === 1 ? '' : 's'} in this deck? Their Known / Unknown marks go too. The deck itself stays, ready for new cards. This can’t be undone.`
+            : `Delete ${n} selected card${n === 1 ? '' : 's'}? Their Known / Unknown marks go too. This can’t be undone.`;
+        if (!window.confirm(message)) return;
+        setSelected(new Set());
+        setShown(PAGE);
+        const store = useFlashcardStore.getState();
+        void (everything ? store.removeAllCards(deck.id) : store.removeCards(ticked.map(c => c.id)));
     };
 
     const remove = () => {
@@ -139,7 +169,7 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
 
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Cards · {cards.length}</h3>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <button type="button" className={quietButton} onClick={onImport}><FileUp className="h-4 w-4" /> Import</button>
                     <DuoButton color="blue" onClick={onAddCard}><Plus className="h-4 w-4" /> Add card</DuoButton>
                 </div>
@@ -150,9 +180,42 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
                     No cards yet. Add one, or use Import to bring in a CSV file or picture pairs.
                 </p>
             ) : (
+                <>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-slate-800">
+                    <label className="flex cursor-pointer items-center gap-3 text-sm font-extrabold text-slate-600 dark:text-slate-300">
+                        <input
+                            ref={selectAllBox}
+                            type="checkbox"
+                            checked={allTicked}
+                            onChange={tickAll}
+                            className="h-6 w-6 shrink-0 cursor-pointer rounded-md accent-sky-500"
+                        />
+                        {ticked.length === 0 ? `Select all ${cards.length} cards` : allTicked ? `All ${cards.length} selected` : `${ticked.length} of ${cards.length} selected`}
+                    </label>
+                    {ticked.length > 0 && (
+                        <div className="flex gap-2">
+                            <button type="button" className={quietButton} onClick={() => setSelected(new Set())}>Clear</button>
+                            <DuoButton color="red" onClick={deleteTicked}><Trash2 className="h-4 w-4" /> Delete {ticked.length}</DuoButton>
+                        </div>
+                    )}
+                </div>
                 <ul className="space-y-2">
                     {cards.slice(0, shown).map(card => (
-                        <li key={card.id} className="rounded-2xl border-2 border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                        <li
+                            key={card.id}
+                            className={cn(
+                                'flex items-start gap-3 rounded-2xl border-2 bg-white p-3 dark:bg-slate-900',
+                                selected.has(card.id) ? 'border-sky-400 bg-sky-50 dark:border-sky-600 dark:bg-sky-900/20' : 'border-slate-200 dark:border-slate-700'
+                            )}
+                        >
+                            <input
+                                type="checkbox"
+                                checked={selected.has(card.id)}
+                                onChange={() => tick(card.id)}
+                                aria-label="Select this card"
+                                className="mt-1 h-6 w-6 shrink-0 cursor-pointer rounded-md accent-sky-500"
+                            />
+                            <div className="min-w-0 flex-1">
                             <button type="button" onClick={() => onEditCard(card)} className="flex w-full items-center gap-3 text-left text-slate-700 dark:text-slate-200">
                                 <Side html={card.front} />
                                 <span className="text-slate-300">→</span>
@@ -183,9 +246,11 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
                                     </button>
                                 </div>
                             </div>
+                            </div>
                         </li>
                     ))}
                 </ul>
+                </>
             )}
             {cards.length > shown && (
                 <button type="button" className={cn(quietButton, 'w-full')} onClick={() => setShown(n => n + PAGE)}>Show more ({cards.length - shown})</button>
