@@ -28,6 +28,10 @@ interface FlashcardState {
     removeDeck: (id: string) => Promise<boolean>;
     saveCards: (cards: Flashcard[]) => Promise<boolean>;
     removeCard: (id: string) => Promise<boolean>;
+    /** Empties a deck but keeps the deck itself (cover, category, tags). */
+    removeAllCards: (deckId: string) => Promise<boolean>;
+    /** Removes the chosen cards (in short groups, so the request never gets too long). */
+    removeCards: (ids: string[]) => Promise<boolean>;
     /** An answer given while studying: moves the card, counts towards today and stamps its deck. */
     answer: (cardId: string, mark: CardMark) => void;
     /** Changing a card's mark by hand from the card list; doesn't count as studying. */
@@ -41,6 +45,7 @@ interface FlashcardState {
 
 const PAGE = 1000; // Supabase returns at most this many rows per request
 const BATCH = 200;
+const DELETE_BATCH = 100; // ids travel in the web address, so keep each group short
 
 const missingTable = (error: { code?: string; message?: string }) =>
     error.code === '42P01' || error.code === 'PGRST205' || /flashcard_\w+.*(not exist|schema cache)|could not find the table/i.test(error.message ?? '');
@@ -171,6 +176,23 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
         removeCard: id => {
             set({ cards: get().cards.filter(c => c.id !== id) });
             return write(() => supabase.from('flashcard_cards').delete().eq('id', id));
+        },
+
+        removeAllCards: deckId => {
+            set({ cards: get().cards.filter(c => c.deckId !== deckId) });
+            get().clearSession(`deck:${deckId}`);
+            return write(() => supabase.from('flashcard_cards').delete().eq('deck_id', deckId));
+        },
+
+        removeCards: async ids => {
+            const gone = new Set(ids);
+            set({ cards: get().cards.filter(c => !gone.has(c.id)) });
+            const saved: Promise<boolean>[] = [];
+            for (let i = 0; i < ids.length; i += DELETE_BATCH) {
+                const chunk = ids.slice(i, i + DELETE_BATCH);
+                saved.push(write(() => supabase.from('flashcard_cards').delete().in('id', chunk)));
+            }
+            return (await Promise.all(saved)).every(Boolean);
         },
 
         answer: (cardId, mark) => {
