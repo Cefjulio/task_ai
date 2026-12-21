@@ -8,6 +8,8 @@ export interface Flashcard {
     /** Rich text (HTML), may hold images and emojis. */
     front: string;
     back: string;
+    /** Optional full explanation of the answer (HTML), opened from a button on the back of the card. */
+    explanation?: string;
     status: CardStatus;
     /** How many times in a row it has been "Known" on different days; sets the next review gap. */
     level: number;

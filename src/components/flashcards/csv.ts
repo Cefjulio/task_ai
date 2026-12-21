@@ -5,13 +5,15 @@ export interface CsvCard {
     back: string;
     frontImage: string;
     backImage: string;
+    explanation: string;
+    explanationImage: string;
 }
 
 export const CSV_TEMPLATE = [
-    'front,back,front_image,back_image',
-    'Hello 👋,Hola,,',
-    '"What is 7 x 8?",56,,',
-    'Which animal is this?,A red panda,https://example.com/panda.jpg,',
+    'front,back,front_image,back_image,explanation,explanation_image',
+    'Hello 👋,Hola,,,,',
+    '"What is 7 x 8?",56,,,"7 x 8 = 7 x 4 x 2 = 28 x 2 = 56",',
+    'Which animal is this?,A red panda,https://example.com/panda.jpg,,Red pandas live in the Himalayas.,',
 ].join('\r\n');
 
 /** Excel often saves CSV in the old Windows encoding, which would garble accents if read as UTF-8. */
@@ -58,7 +60,7 @@ export function parseCsv(input: string): string[][] {
     return rows.filter(r => r.some(c => c.trim() !== ''));
 }
 
-const NAMES = ['front', 'back', 'front_image', 'back_image'];
+const NAMES = ['front', 'back', 'front_image', 'back_image', 'explanation', 'explanation_image'];
 const isWebLink = (value: string) => /^https?:\/\/\S+$/i.test(value);
 
 export function csvToCards(rows: string[][]): { cards: CsvCard[]; skipped: number } {
@@ -70,8 +72,15 @@ export function csvToCards(rows: string[][]): { cards: CsvCard[]; skipped: numbe
     const cards: CsvCard[] = [];
     let skipped = 0;
     for (const row of hasHeader ? rows.slice(1) : rows) {
-        const [front, back, frontImage, backImage] = column.map(i => (i >= 0 ? (row[i] ?? '').trim() : ''));
-        const card = { front, back, frontImage: isWebLink(frontImage) ? frontImage : '', backImage: isWebLink(backImage) ? backImage : '' };
+        const [front, back, frontImage, backImage, explanation, explanationImage] = column.map(i => (i >= 0 ? (row[i] ?? '').trim() : ''));
+        const card = {
+            front,
+            back,
+            frontImage: isWebLink(frontImage) ? frontImage : '',
+            backImage: isWebLink(backImage) ? backImage : '',
+            explanation,
+            explanationImage: isWebLink(explanationImage) ? explanationImage : '',
+        };
         // Each side needs something to show
         if ((card.front || card.frontImage) && (card.back || card.backImage)) cards.push(card);
         else skipped += 1;
