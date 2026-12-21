@@ -203,7 +203,7 @@ export const FlashcardsPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Your decks · {decks.length}</h3>
                         <div className="flex gap-2">
-                            <button type="button" className={quietButton} onClick={() => setImporting({ deckId: null })}><FileUp className="h-4 w-4" /> CSV</button>
+                            <button type="button" className={quietButton} onClick={() => setImporting({ deckId: null })}><FileUp className="h-4 w-4" /> Import</button>
                             <DuoButton color="green" onClick={() => setDeckForm({ id: null })}><Plus className="h-4 w-4" /> New deck</DuoButton>
                         </div>
                     </div>
@@ -236,7 +236,7 @@ export const FlashcardsPage: React.FC = () => {
                     {visible.length === 0 ? (
                         <div className="rounded-3xl border-2 border-dashed border-slate-200 p-10 text-center dark:border-slate-800">
                             <p className="text-5xl" aria-hidden>🃏</p>
-                            <p className="mt-3 text-sm font-bold text-slate-400">{decks.length ? 'No deck matches those filters.' : 'No decks yet. Make your first one, or import a CSV file.'}</p>
+                            <p className="mt-3 text-sm font-bold text-slate-400">{decks.length ? 'No deck matches those filters.' : 'No decks yet. Make your first one, or use Import to bring in a CSV file or picture pairs.'}</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">

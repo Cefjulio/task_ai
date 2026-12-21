@@ -140,14 +140,14 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Cards · {cards.length}</h3>
                 <div className="flex gap-2">
-                    <button type="button" className={quietButton} onClick={onImport}><FileUp className="h-4 w-4" /> CSV</button>
+                    <button type="button" className={quietButton} onClick={onImport}><FileUp className="h-4 w-4" /> Import</button>
                     <DuoButton color="blue" onClick={onAddCard}><Plus className="h-4 w-4" /> Add card</DuoButton>
                 </div>
             </div>
 
             {cards.length === 0 ? (
                 <p className="rounded-3xl border-2 border-dashed border-slate-200 p-10 text-center text-sm font-bold text-slate-400 dark:border-slate-800">
-                    No cards yet. Add one, or import a CSV file.
+                    No cards yet. Add one, or use Import to bring in a CSV file or picture pairs.
                 </p>
             ) : (
                 <ul className="space-y-2">
