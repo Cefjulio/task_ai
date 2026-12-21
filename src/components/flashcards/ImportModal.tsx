@@ -118,8 +118,8 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
         try {
             // Pictures first, so a failed upload never leaves an empty deck behind
             const sides = mode === 'csv'
-                ? parsed!.cards.map(c => ({ front: sideHtml(c.front, c.frontImage), back: sideHtml(c.back, c.backImage) }))
-                : (await uploadPairs()).map(p => ({ front: sideHtml('', p.front), back: sideHtml('', p.back) }));
+                ? parsed!.cards.map(c => ({ front: sideHtml(c.front, c.frontImage), back: sideHtml(c.back, c.backImage), explanation: c.explanation || c.explanationImage ? sideHtml(c.explanation, c.explanationImage) : undefined }))
+                : (await uploadPairs()).map(p => ({ front: sideHtml('', p.front), back: sideHtml('', p.back), explanation: undefined as string | undefined }));
             if (!sides.length) return;
 
             let id = target;
@@ -141,7 +141,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                 id = deck.id;
             }
             const start = useFlashcardStore.getState().cards.filter(c => c.deckId === id).reduce((max, c) => Math.max(max, c.order + 1), 0);
-            const cards = sides.map((s, i) => newCard(id, s.front, s.back, start + i));
+            const cards = sides.map((s, i) => newCard(id, s.front, s.back, start + i, s.explanation));
             if (!(await useFlashcardStore.getState().saveCards(cards))) return;
             toast.success(`${cards.length} card${cards.length === 1 ? '' : 's'} added 🎉`);
             onImported(id);
@@ -184,7 +184,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
             {mode === 'csv' ? (
                 <>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        One card per row, with the columns <b>front</b>, <b>back</b> and optionally <b>front_image</b> and <b>back_image</b> (web links to pictures).
+                        One card per row, with the columns <b>front</b> and <b>back</b>. Optional columns: <b>front_image</b>, <b>back_image</b> and <b>explanation_image</b> (web links to pictures), and <b>explanation</b> (opens from a 💡 button after the answer).
                     </p>
                     <div className="flex flex-wrap gap-2">
                         <button type="button" className={quietButton} onClick={downloadTemplate}><Download className="h-4 w-4" /> Template</button>
@@ -202,7 +202,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                                 {parsed.cards.slice(0, 5).map((c, i) => (
                                     <li key={i} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                         <span className="truncate">{c.frontImage && '🖼 '}{c.front}</span>
-                                        <span className="truncate">{c.backImage && '🖼 '}{c.back}</span>
+                                        <span className="truncate">{c.backImage && '🖼 '}{c.back}{(c.explanation || c.explanationImage) && ' 💡'}</span>
                                     </li>
                                 ))}
                             </ul>

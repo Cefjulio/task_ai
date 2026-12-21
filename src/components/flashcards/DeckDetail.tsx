@@ -159,6 +159,7 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
                                 <Side html={card.back} />
                             </button>
                             <div className="mt-2 flex items-center justify-between gap-2">
+                                {!isBlank(card.explanation ?? '') && <span title="Has an explanation" aria-label="Has an explanation" className="text-base">💡</span>}
                                 <select
                                     aria-label="How well you know this card"
                                     value={card.status}

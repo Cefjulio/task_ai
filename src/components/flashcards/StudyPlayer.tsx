@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { RotateCw, Volume2, VolumeX, X } from 'lucide-react';
+import { Lightbulb, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { cn } from '@/components/ui/Button';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -10,7 +10,7 @@ import type { CardMark, Flashcard, StudySession } from '@/types/Flashcard';
 import { answerInSession, currentGroup, pruneSession } from './flashcardLogic';
 import { MatchGame } from './MatchGame';
 import { flashFx } from './fx';
-import { DuoButton, Rich, colorOf, plainText, quietButton, useBackToClose } from './ui';
+import { DuoButton, Rich, colorOf, isBlank, plainText, quietButton, useBackToClose } from './ui';
 
 type Phase = 'card' | 'match' | 'summary';
 
@@ -20,11 +20,31 @@ const ANSWERS: { mark: CardMark; label: string; color: string; icon: string }[] 
     { mark: 'known', label: 'Known', color: 'green', icon: '✓' },
 ];
 
-const Face: React.FC<{ html: string; back?: boolean }> = ({ html, back }) => (
-    <span className={cn('fc-face custom-scrollbar flex overflow-y-auto rounded-[28px] border-2 border-b-[8px] px-5 pb-8 pt-14 text-center', back ? 'fc-face-back border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-slate-800' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900')}>
+const Face: React.FC<{ html: string; back?: boolean; room?: boolean }> = ({ html, back, room }) => (
+    <span className={cn('fc-face custom-scrollbar flex overflow-y-auto rounded-[28px] border-2 border-b-[8px] px-5 pt-14 text-center', room ? 'pb-20' : 'pb-8', back ? 'fc-face-back border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-slate-800' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900')}>
         <Rich html={html} className="m-auto w-full !text-xl font-bold text-slate-800 dark:text-slate-100" />
     </span>
 );
+
+/** The full explanation, laid over the card. The phone's Back button closes just this. */
+const ExplanationPanel: React.FC<{ html: string; onClose: () => void }> = ({ html, onClose }) => {
+    useBackToClose(onClose);
+    return (
+        <div role="region" aria-label="Explanation" className="absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[28px] border-2 border-b-[8px] border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-slate-800">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-4">
+                <span className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    <Lightbulb className="h-4 w-4" /> Explanation
+                </span>
+                <button type="button" onClick={onClose} className="rounded-full bg-amber-200/70 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                    Back to card
+                </button>
+            </div>
+            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+                <Rich html={html} className="w-full !text-base text-left text-slate-700 dark:text-slate-200" />
+            </div>
+        </div>
+    );
+};
 
 /** Tap the card to turn it over, then say how well you knew it. */
 const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: CardMark) => void }> = ({ card, reverse, onAnswer }) => {
@@ -32,16 +52,24 @@ const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: 
     const color = colorOf(deck?.color ?? 'blue');
     const [flipped, setFlipped] = useState(false);
     const [seen, setSeen] = useState(false);
+    const [explaining, setExplaining] = useState(false);
+    const explanation = isBlank(card.explanation ?? '') ? '' : card.explanation!;
 
     const flip = () => {
         flashFx.flip();
         setFlipped(f => !f);
         setSeen(true);
+        setExplaining(false);
     };
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
+            if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                if (explaining) setExplaining(false); // closes the explanation first, rather than turning the card
+                else flip();
+            }
+            if ((e.key === 'e' || e.key === 'E') && flipped && explanation) { flashFx.tap(); setExplaining(v => !v); }
             const answer = ANSWERS[Number(e.key) - 1];
             if (answer && seen) onAnswer(answer.mark);
         };
@@ -55,9 +83,19 @@ const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: 
                 <button type="button" onClick={flip} aria-label="Turn the card over" className="absolute inset-0 w-full">
                     <span className={cn('fc-card block h-full w-full', flipped && 'is-flipped')}>
                         <Face html={reverse ? card.back : card.front} />
-                        <Face html={reverse ? card.front : card.back} back />
+                        <Face html={reverse ? card.front : card.back} back room={!!explanation} />
                     </span>
                 </button>
+                {flipped && explanation && !explaining && (
+                    <button
+                        type="button"
+                        onClick={() => { flashFx.tap(); setExplaining(true); }}
+                        className="absolute bottom-5 left-1/2 z-[5] flex -translate-x-1/2 items-center gap-2 rounded-2xl border-b-4 border-amber-500 bg-amber-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 active:translate-y-0.5 active:border-b-2"
+                    >
+                        <Lightbulb className="h-4 w-4" /> Explanation
+                    </button>
+                )}
+                {explaining && <ExplanationPanel html={explanation} onClose={() => setExplaining(false)} />}
                 {/* Which deck this card comes from */}
                 <span className="pointer-events-none absolute left-4 top-4 max-w-[70%] truncate rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-wider" style={{ backgroundColor: color.base, color: color.onBase }}>
                     {deck?.emoji} {plainText(deck?.title ?? '')}
