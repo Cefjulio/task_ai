@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { Lightbulb } from 'lucide-react';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import type { Flashcard } from '@/types/Flashcard';
 import { unglueSpaces } from '@/utils/htmlUtils';
+import { CardSummary, LikenessBadge } from './CardSummary';
+import { indexCards, pairKey } from './duplicates';
 import { RichEditor } from './RichEditor';
 import { uploadEmbedded } from './images';
 import { DuoButton, FlashModal, fieldLabel, isBlank, quietButton } from './ui';
@@ -31,6 +33,22 @@ export const CardFormModal: React.FC<{ deckId: string; card: Flashcard | null; o
     const [explaining, setExplaining] = useState(!isBlank(card?.explanation ?? '')); // the optional field is tucked away until wanted
     const [round, setRound] = useState(0); // gives fresh editors after "add another"
     const [saving, setSaving] = useState(false);
+
+    // Cards of yours that look like the one being written, checked once you pause
+    const cards = useFlashcardStore(s => s.cards);
+    const kept = useFlashcardStore(s => s.keptPairs);
+    const index = useMemo(() => indexCards(cards), [cards]);
+    const [typed, setTyped] = useState({ front, back });
+    useEffect(() => {
+        const timer = window.setTimeout(() => setTyped({ front, back }), 400);
+        return () => window.clearTimeout(timer);
+    }, [front, back]);
+    const alike = useMemo(
+        () => (isBlank(typed.front) ? [] : index.matches(typed, card?.id).filter(m => !card || !kept.includes(pairKey(card.id, m.card.id)))),
+        [index, typed, card, kept],
+    );
+    const [openedId, setOpenedId] = useState<string | null>(null);
+    const opened = cards.find(c => c.id === openedId);
 
     const changed = card
         ? front !== card.front || back !== card.back || explanation !== (card.explanation ?? '')
@@ -88,6 +106,21 @@ export const CardFormModal: React.FC<{ deckId: string; card: Flashcard | null; o
                 <span className={fieldLabel}>Front (question)</span>
                 <RichEditor value={front} onChange={setFront} placeholder="Text, emojis, pictures…" />
             </div>
+            {alike.length > 0 && (
+                <div role="status" className="space-y-1.5 rounded-2xl border-2 border-amber-300 bg-amber-50 p-2 dark:border-amber-700 dark:bg-amber-900/20">
+                    <p className="px-1 text-xs font-extrabold text-amber-800 dark:text-amber-200">
+                        You may already have this card{alike.length > 3 ? ` (${alike.length} like it)` : ''}. You can still save yours.
+                    </p>
+                    {alike.slice(0, 3).map(match => (
+                        <CardSummary key={match.card.id} card={match.card}>
+                            <div className="flex shrink-0 flex-col items-end gap-1.5">
+                                <LikenessBadge likeness={match.likeness} />
+                                <button type="button" onClick={() => setOpenedId(match.card.id)} className="text-[11px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-300">Open it</button>
+                            </div>
+                        </CardSummary>
+                    ))}
+                </div>
+            )}
             <div key={`back-${round}`}>
                 <span className={fieldLabel}>Back (answer)</span>
                 <RichEditor value={back} onChange={setBack} placeholder="Text, emojis, pictures…" />
@@ -103,6 +136,7 @@ export const CardFormModal: React.FC<{ deckId: string; card: Flashcard | null; o
                     <Lightbulb className="h-4 w-4" /> Add an explanation (optional)
                 </button>
             )}
+            {opened && <CardFormModal deckId={opened.deckId} card={opened} onClose={() => setOpenedId(null)} />}
         </FlashModal>
     );
 };

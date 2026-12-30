@@ -20,6 +20,8 @@ interface FlashcardState {
     cards: Flashcard[];
     stats: StudyStats;
     sessions: Record<string, StudySession>;
+    /** Pairs of look-alike cards you chose to keep. */
+    keptPairs: string[];
     /** A study screen is open: pop-ups stay out of the way. */
     playing: boolean;
 
@@ -42,6 +44,8 @@ interface FlashcardState {
     completeRescue: () => void;
     /** Every card of the Rescue or Review hand has been answered today. */
     clearForToday: (kind: 'rescue' | 'review') => void;
+    /** Two look-alike cards you want to keep: don't list them as duplicates again. */
+    keepBoth: (pair: string) => void;
     setPlaying: (playing: boolean) => void;
 }
 
@@ -108,6 +112,7 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
         cards: [],
         stats: emptyStats(),
         sessions: {},
+        keptPairs: [],
         playing: false,
 
         load: async () => {
@@ -127,13 +132,15 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
             }
             let stats = emptyStats();
             const sessions: Record<string, StudySession> = {};
+            let keptPairs: string[] = [];
             for (const row of state.rows) {
                 if (row.key === 'stats') stats = { ...stats, ...row.data };
+                else if (row.key === 'distinct') keptPairs = row.data.pairs ?? [];
                 else if (String(row.key).startsWith('session:')) sessions[row.data.key] = row.data;
             }
             const allDecks = decks.rows.map(r => r.data as Deck).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
             const allCards = cards.rows.map(r => r.data as Flashcard).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
-            set({ status: 'ready', stats, sessions, decks: allDecks, cards: allCards });
+            set({ status: 'ready', stats, sessions, keptPairs, decks: allDecks, cards: allCards });
 
             // Mend text from an earlier import that wrote quotation marks as "%22"
             for (const deck of allDecks) {
@@ -244,6 +251,13 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
             const today = todayStr();
             const { stats } = get();
             if (stats.clearedOn?.[kind] !== today) saveStats({ ...stats, clearedOn: { ...stats.clearedOn, [kind]: today } });
+        },
+
+        keepBoth: pair => {
+            if (get().keptPairs.includes(pair)) return;
+            const keptPairs = [...get().keptPairs, pair];
+            set({ keptPairs });
+            void saveState('distinct', { pairs: keptPairs });
         },
 
         setPlaying: playing => set({ playing }),

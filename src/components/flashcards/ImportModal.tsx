@@ -1,21 +1,36 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { Download, FileUp, Images, X } from 'lucide-react';
 import { cn } from '@/components/ui/Button';
 import { useFlashcardStore } from '@/store/flashcardStore';
-import type { Deck } from '@/types/Flashcard';
+import type { Deck, Flashcard } from '@/types/Flashcard';
 import { DUO_COLORS } from '@/utils/duoColors';
 import { CSV_TEMPLATE, type CsvCard, csvToCards, decodeCsv, parseCsv, sideHtml } from './csv';
 import { newCard } from './CardFormModal';
+import { checkImport } from './duplicates';
 import { uploadImage } from './images';
 import { type PicturePair, pairPictures } from './pairs';
-import { DuoButton, FlashModal, fieldLabel, quietButton, textField } from './ui';
+import { DuoButton, FlashModal, fieldLabel, plainText, quietButton, textField } from './ui';
 
 const NEW_DECK = '';
 const UPLOADS_AT_ONCE = 4;
 
 type Mode = 'csv' | 'pictures';
+/** What to do with rows that repeat a card you have. */
+type Repeats = 'skip' | 'update' | 'add';
+
+const REPEAT_CHOICES: { value: Repeats; label: string }[] = [
+    { value: 'skip', label: 'Skip them' },
+    { value: 'update', label: 'Update mine' },
+    { value: 'add', label: 'Add anyway' },
+];
+
+const csvSides = (c: CsvCard) => ({
+    front: sideHtml(c.front, c.frontImage),
+    back: sideHtml(c.back, c.backImage),
+    explanation: c.explanation || c.explanationImage ? sideHtml(c.explanation, c.explanationImage) : undefined,
+});
 
 const downloadTemplate = () => {
     const link = document.createElement('a');
@@ -69,7 +84,33 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
     const pictureInput = useRef<HTMLInputElement>(null);
 
     const { pairs, problems } = pairPictures(pictures);
-    const count = mode === 'csv' ? parsed?.cards.length ?? 0 : pairs.length;
+
+    // Which rows of the file repeat (or look like) a card you already have
+    const cards = useFlashcardStore(s => s.cards);
+    const [repeats, setRepeats] = useState<Repeats>('skip');
+    const [dropAlike, setDropAlike] = useState(false);
+    const rows = useMemo(() => (parsed?.cards ?? []).map(csvSides), [parsed]);
+    const checked = useMemo(() => checkImport<Flashcard>(rows, cards, target), [rows, cards, target]);
+    const same = checked.filter(c => c.likeness === 'same');
+    const alike = checked.filter(c => c.likeness === 'similar');
+    const toUpdate = repeats === 'update' ? same.filter(c => c.existing).length : 0;
+    const wanted = (i: number) => {
+        const { likeness } = checked[i];
+        if (likeness === 'same') return repeats === 'add';
+        return !(likeness === 'similar' && dropAlike);
+    };
+    const toAdd = mode === 'csv' ? rows.filter((_, i) => wanted(i)).length : pairs.length;
+    const count = toAdd + (mode === 'csv' ? toUpdate : 0);
+    const cardsWord = (n: number) => `${n} card${n === 1 ? '' : 's'}`;
+    const action = !toUpdate ? `Import ${count ? cardsWord(count) : 'cards'}` : toAdd ? `Add ${toAdd} · update ${toUpdate}` : `Update ${cardsWord(toUpdate)}`;
+
+    /** Your cards with the file's wording, keeping how well you know them. */
+    const updated = (): Flashcard[] =>
+        checked.flatMap(({ likeness, existing }, i) => {
+            if (likeness !== 'same' || !existing) return [];
+            const { front, back, explanation } = rows[i];
+            return [{ ...existing, front, back, ...(explanation ? { explanation } : {}) }];
+        });
 
     const read = async (file: File | undefined) => {
         if (!file) return;
@@ -109,7 +150,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
 
     const run = async () => {
         if (!count) return;
-        if (!target && !name.trim()) {
+        if (toAdd && !target && !name.trim()) {
             toast.error('Name the new deck first');
             return;
         }
@@ -118,9 +159,17 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
         try {
             // Pictures first, so a failed upload never leaves an empty deck behind
             const sides = mode === 'csv'
-                ? parsed!.cards.map(c => ({ front: sideHtml(c.front, c.frontImage), back: sideHtml(c.back, c.backImage), explanation: c.explanation || c.explanationImage ? sideHtml(c.explanation, c.explanationImage) : undefined }))
+                ? rows.filter((_, i) => wanted(i))
                 : (await uploadPairs()).map(p => ({ front: sideHtml('', p.front), back: sideHtml('', p.back), explanation: undefined as string | undefined }));
-            if (!sides.length) return;
+            const changes = mode === 'csv' && repeats === 'update' ? updated() : [];
+            if (changes.length && !(await useFlashcardStore.getState().saveCards(changes))) return;
+            if (!sides.length) {
+                if (changes.length) {
+                    toast.success(`${cardsWord(changes.length)} updated 🎉`);
+                    onImported(changes[0].deckId);
+                }
+                return;
+            }
 
             let id = target;
             if (!id) {
@@ -141,14 +190,26 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                 id = deck.id;
             }
             const start = useFlashcardStore.getState().cards.filter(c => c.deckId === id).reduce((max, c) => Math.max(max, c.order + 1), 0);
-            const cards = sides.map((s, i) => newCard(id, s.front, s.back, start + i, s.explanation));
-            if (!(await useFlashcardStore.getState().saveCards(cards))) return;
-            toast.success(`${cards.length} card${cards.length === 1 ? '' : 's'} added 🎉`);
+            const added = sides.map((s, i) => newCard(id, s.front, s.back, start + i, s.explanation));
+            if (!(await useFlashcardStore.getState().saveCards(added))) return;
+            toast.success(`${cardsWord(added.length)} added${changes.length ? `, ${changes.length} updated` : ''} 🎉`);
             onImported(id);
         } finally {
             setBusy(false);
         }
     };
+
+    /** A few of the rows in question, each beside your card. */
+    const sample = (likeness: 'same' | 'similar') => (
+        <ul className="max-h-32 space-y-1 overflow-y-auto text-[11px] text-slate-600 dark:text-slate-300">
+            {checked.flatMap((c, i) => (c.likeness === likeness ? [{ row: parsed!.cards[i], mine: c.existing, i }] : [])).slice(0, 20).map(({ row, mine, i }) => (
+                <li key={i} className="[overflow-wrap:anywhere]">
+                    <b>{row.front || '🖼'}</b>
+                    <span className="text-slate-400"> · {mine ? `you have “${plainText(mine.front).slice(0, 60)}” in ${plainText(decks.find(d => d.id === mine.deckId)?.title ?? '')}` : 'also earlier in this file'}</span>
+                </li>
+            ))}
+        </ul>
+    );
 
     const tab = (value: Mode, label: string, icon: React.ReactNode) => (
         <button
@@ -171,7 +232,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                 <>
                     <button type="button" className={quietButton} onClick={onClose} disabled={busy}>Cancel</button>
                     <DuoButton color="green" onClick={() => void run()} disabled={busy || !count}>
-                        {progress ? `Uploading ${progress.done} of ${progress.total}…` : busy ? 'Importing…' : `Import ${count || ''} cards`}
+                        {progress ? `Uploading ${progress.done} of ${progress.total}…` : busy ? 'Importing…' : action}
                     </DuoButton>
                 </>
             }
@@ -207,6 +268,45 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                                 ))}
                             </ul>
                             {parsed.cards.length > 5 && <p className="text-xs text-slate-400">…and {parsed.cards.length - 5} more</p>}
+
+                            {same.length > 0 && (
+                                <div className="space-y-2 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/20">
+                                    <p className="text-xs font-extrabold text-amber-800 dark:text-amber-200">
+                                        {cardsWord(same.length)} {same.length === 1 ? 'repeats one' : 'repeat ones'} you already have (or an earlier row)
+                                    </p>
+                                    {sample('same')}
+                                    <div role="radiogroup" aria-label="What to do with repeated cards" className="grid grid-cols-3 gap-1">
+                                        {REPEAT_CHOICES.map(choice => (
+                                            <button
+                                                key={choice.value}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={repeats === choice.value}
+                                                disabled={busy}
+                                                onClick={() => setRepeats(choice.value)}
+                                                className={cn('rounded-xl border-2 px-1 py-2 text-[11px] font-extrabold', repeats === choice.value ? 'border-sky-400 bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-300' : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800')}
+                                            >
+                                                {choice.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {repeats === 'skip' && 'Your cards stay as they are.'}
+                                        {repeats === 'update' && 'Your cards take the wording from the file and keep their Known / Unknown marks. They stay in the deck they are in.'}
+                                        {repeats === 'add' && 'You will have these twice.'}
+                                    </p>
+                                </div>
+                            )}
+                            {alike.length > 0 && (
+                                <div className="space-y-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                                    <p className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{cardsWord(alike.length)} {alike.length === 1 ? 'looks' : 'look'} like ones you have</p>
+                                    {sample('similar')}
+                                    <label className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                                        <input type="checkbox" checked={dropAlike} disabled={busy} onChange={e => setDropAlike(e.target.checked)} className="h-5 w-5 accent-sky-500" />
+                                        Leave these out too
+                                    </label>
+                                </div>
+                            )}
                         </div>
                     )}
                 </>
@@ -269,7 +369,7 @@ export const ImportModal: React.FC<{ deckId: string | null; onClose: () => void;
                 <label className={fieldLabel} htmlFor="import-deck">Add them to</label>
                 <select id="import-deck" className={textField} value={target} disabled={busy} onChange={e => setTarget(e.target.value)}>
                     <option value={NEW_DECK}>➕ A new deck</option>
-                    {decks.map(d => <option key={d.id} value={d.id}>{new DOMParser().parseFromString(d.title, 'text/html').body.textContent}</option>)}
+                    {decks.map(d => <option key={d.id} value={d.id}>{plainText(d.title)}</option>)}
                 </select>
                 {!target && <input className={`${textField} mt-2`} value={name} disabled={busy} onChange={e => setName(e.target.value)} placeholder="Name of the new deck" aria-label="Name of the new deck" />}
             </div>
