@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
-import { Lightbulb, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
+import { Lightbulb, Pencil, RotateCw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { cn } from '@/components/ui/Button';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useStreakStore } from '@/store/streakStore';
 import type { CardMark, Flashcard, StudySession } from '@/types/Flashcard';
-import { answerInSession, currentGroup, pruneSession } from './flashcardLogic';
+import { CardFormModal } from './CardFormModal';
+import { answerInSession, currentGroup, dropFromSession, pruneSession } from './flashcardLogic';
 import { MatchGame } from './MatchGame';
 import { flashFx } from './fx';
 import { DuoButton, Rich, colorOf, isBlank, plainText, quietButton, useBackToClose } from './ui';
@@ -21,7 +23,7 @@ const ANSWERS: { mark: CardMark; label: string; color: string; icon: string }[] 
 ];
 
 const Face: React.FC<{ html: string; back?: boolean; room?: boolean }> = ({ html, back, room }) => (
-    <span className={cn('fc-face custom-scrollbar flex overflow-y-auto rounded-[28px] border-2 border-b-[8px] px-5 pt-14 text-center', room ? 'pb-20' : 'pb-8', back ? 'fc-face-back border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-slate-800' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900')}>
+    <span className={cn('fc-face custom-scrollbar flex overflow-y-auto rounded-[28px] border-2 border-b-[8px] px-5 pt-14 text-center', room ? 'pb-20' : 'pb-16', back ? 'fc-face-back border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-slate-800' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900')}>
         <Rich html={html} className="m-auto w-full !text-xl font-bold text-slate-800 dark:text-slate-100" />
     </span>
 );
@@ -46,13 +48,16 @@ const ExplanationPanel: React.FC<{ html: string; onClose: () => void }> = ({ htm
     );
 };
 
+const cardTool = 'absolute bottom-4 z-[5] flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-200 bg-white/90 text-slate-400 shadow-sm active:translate-y-0.5 dark:border-slate-700 dark:bg-slate-800/90';
+
 /** Tap the card to turn it over, then say how well you knew it. */
-const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: CardMark) => void }> = ({ card, reverse, onAnswer }) => {
+const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: CardMark) => void; onDelete: () => void }> = ({ card, reverse, onAnswer, onDelete }) => {
     const deck = useFlashcardStore(s => s.decks.find(d => d.id === card.deckId));
     const color = colorOf(deck?.color ?? 'blue');
     const [flipped, setFlipped] = useState(false);
     const [seen, setSeen] = useState(false);
     const [explaining, setExplaining] = useState(false);
+    const [editing, setEditing] = useState(false);
     const explanation = isBlank(card.explanation ?? '') ? '' : card.explanation!;
 
     const flip = () => {
@@ -64,6 +69,8 @@ const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: 
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            // Typing in the editor, or pressing one of the card's own tools, isn't a study shortcut
+            if (editing || (e.target as HTMLElement).closest?.('[data-card-tool]')) return;
             if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault();
                 if (explaining) setExplaining(false); // closes the explanation first, rather than turning the card
@@ -95,6 +102,12 @@ const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: 
                         <Lightbulb className="h-4 w-4" /> Explanation
                     </button>
                 )}
+                <button type="button" data-card-tool onClick={() => setEditing(true)} aria-label="Edit this card" title="Edit this card" className={cn(cardTool, 'left-4 hover:text-sky-500')}>
+                    <Pencil className="h-4 w-4" />
+                </button>
+                <button type="button" data-card-tool onClick={onDelete} aria-label="Delete this card" title="Delete this card" className={cn(cardTool, 'right-4 hover:text-red-500')}>
+                    <Trash2 className="h-4 w-4" />
+                </button>
                 {explaining && <ExplanationPanel html={explanation} onClose={() => setExplaining(false)} />}
                 {/* Which deck this card comes from */}
                 <span className="pointer-events-none absolute left-4 top-4 max-w-[70%] truncate rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-wider" style={{ backgroundColor: color.base, color: color.onBase }}>
@@ -117,6 +130,7 @@ const StudyCard: React.FC<{ card: Flashcard; reverse: boolean; onAnswer: (mark: 
             ) : (
                 <DuoButton color="blue" onClick={flip} className="shrink-0 !py-4"><RotateCw className="h-4 w-4" /> Show answer</DuoButton>
             )}
+            {editing && <CardFormModal deckId={card.deckId} card={card} onClose={() => setEditing(false)} />}
         </motion.div>
     );
 };
@@ -165,7 +179,30 @@ export const StudyPlayer: React.FC<{ session: StudySession; onClose: () => void 
         if (!current) return;
         flashFx.answer(mark, useStreakStore.getState().bump());
         useFlashcardStore.getState().answer(current.id, mark);
-        let next = answerInSession(session);
+        advance(answerInSession(session));
+    };
+
+    const deleteCurrent = () => {
+        if (!current || !window.confirm('Delete this card from its deck? This can’t be undone.')) return;
+        const next = dropFromSession(session, current.id);
+        void useFlashcardStore.getState().removeCard(current.id);
+        toast.success('Card deleted', { duration: 1500 });
+        if (next.queue.length === 0) {
+            useFlashcardStore.getState().clearSession(next.key);
+            onClose();
+            return;
+        }
+        advance(next);
+        // Nothing left, and the last group already had its match
+        if (!next.matchPending && next.done >= next.queue.length) {
+            setGroup(currentGroup({ ...next, matchPending: true }).ids);
+            setPhase('summary');
+        }
+    };
+
+    /** Moves on once a card has been answered or deleted. */
+    const advance = (dealt: StudySession) => {
+        let next = dealt;
         if (next.matchPending) {
             const ids = currentGroup(next).ids;
             setGroup(ids);
@@ -222,7 +259,7 @@ export const StudyPlayer: React.FC<{ session: StudySession; onClose: () => void 
             </header>
 
             <div className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6">
-                {phase === 'card' && current && <StudyCard key={current.id} card={current} reverse={session.reverse} onAnswer={answer} />}
+                {phase === 'card' && current && <StudyCard key={current.id} card={current} reverse={session.reverse} onAnswer={answer} onDelete={deleteCurrent} />}
 
                 {phase === 'match' && <MatchGame key={group.join()} cards={groupCards} color={tileColor ? colorOf(tileColor) : color} onComplete={matchDone} />}
 

@@ -109,6 +109,13 @@ export function rescueHand(decks: Deck[], cards: Flashcard[], rand: () => number
     return shuffle(hand, rand);
 }
 
+/** Takes a card deleted mid-study out of the hand. If that ends the hand, its last group still gets a memory match. */
+export function dropFromSession(session: StudySession, cardId: string): StudySession {
+    const next = pruneSession(session, id => id !== cardId);
+    const unmatched = next.done >= next.queue.length && next.done % GROUP_SIZE !== 0;
+    return unmatched ? { ...next, matchPending: true } : next;
+}
+
 /**
  * A review hand left over from an earlier day also takes in the cards that have come due since,
  * so that finishing it really does finish the day.
