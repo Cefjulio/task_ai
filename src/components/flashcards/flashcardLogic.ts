@@ -109,6 +109,17 @@ export function rescueHand(decks: Deck[], cards: Flashcard[], rand: () => number
     return shuffle(hand, rand);
 }
 
+/**
+ * A review hand left over from an earlier day also takes in the cards that have come due since,
+ * so that finishing it really does finish the day.
+ */
+export function topUpReview(session: StudySession, cards: Flashcard[], today: string, startedOn: string): StudySession {
+    if (startedOn >= today) return session;
+    const have = new Set(session.queue);
+    const added = duePile(cards, today).map(c => c.id).filter(id => !have.has(id));
+    return added.length ? { ...session, queue: [...session.queue, ...added] } : session;
+}
+
 /** The cards of the group you're in (or, when its match is due, the group that just ended). */
 export function currentGroup(session: StudySession): { start: number; end: number; ids: string[] } {
     const from = session.matchPending ? session.done - 1 : session.done;

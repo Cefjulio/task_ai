@@ -59,4 +59,6 @@ export interface StudyStats {
     days: Record<string, number>;
     /** Day the Rescue Deck was last played (for the daily pop-up). */
     rescueDoneOn: string | null;
+    /** The day the whole Rescue / Review hand was last finished: nothing more is dealt until the next day. */
+    clearedOn?: { rescue?: string; review?: string };
 }

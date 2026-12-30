@@ -93,10 +93,12 @@ interface RouletteSlotProps {
 export interface RescueSlotInfo {
     cards: number;
     done: boolean;
+    /** The whole hand is finished: nothing more to play today. */
+    finished: boolean;
     onStart: () => void;
 }
 
-const RescueSlot: React.FC<RescueSlotInfo> = ({ cards, done, onStart }) => (
+const RescueSlot: React.FC<RescueSlotInfo> = ({ cards, done, finished, onStart }) => (
     <div
         className="flex min-w-0 flex-col gap-2 rounded-3xl border-2 p-5 md:col-span-2"
         style={{ borderColor: done ? '#58CC02' : '#FFB3B3' }}
@@ -107,10 +109,12 @@ const RescueSlot: React.FC<RescueSlotInfo> = ({ cards, done, onStart }) => (
         <p className="text-lg font-black leading-snug text-slate-900 dark:text-white">
             {done ? 'Rescued for today!' : `${cards} flash card${cards === 1 ? '' : 's'} you don’t know yet`}
         </p>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Picked from all your decks, so none gets forgotten.</p>
-        <button onClick={onStart} className={cn(primaryButton, 'mt-1 w-full border-rose-700 bg-rose-500')}>
-            {done ? 'Play again' : 'Start'}
-        </button>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{finished ? 'A new hand will be waiting tomorrow.' : 'Picked from all your decks, so none gets forgotten.'}</p>
+        {!finished && (
+            <button onClick={onStart} className={cn(primaryButton, 'mt-1 w-full border-rose-700 bg-rose-500')}>
+                {done ? 'Continue' : 'Start'}
+            </button>
+        )}
     </div>
 );
 

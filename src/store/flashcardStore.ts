@@ -40,6 +40,8 @@ interface FlashcardState {
     clearSession: (key: string) => void;
     setGoal: (goal: number) => void;
     completeRescue: () => void;
+    /** Every card of the Rescue or Review hand has been answered today. */
+    clearForToday: (kind: 'rescue' | 'review') => void;
     setPlaying: (playing: boolean) => void;
 }
 
@@ -236,6 +238,12 @@ export const useFlashcardStore = create<FlashcardState>((set, get) => {
         completeRescue: () => {
             const today = todayStr();
             if (get().stats.rescueDoneOn !== today) saveStats({ ...get().stats, rescueDoneOn: today });
+        },
+
+        clearForToday: kind => {
+            const today = todayStr();
+            const { stats } = get();
+            if (stats.clearedOn?.[kind] !== today) saveStats({ ...stats, clearedOn: { ...stats.clearedOn, [kind]: today } });
         },
 
         setPlaying: playing => set({ playing }),
