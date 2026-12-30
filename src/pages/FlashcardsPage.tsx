@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { FileUp, Plus } from 'lucide-react';
+import { CopyCheck, FileUp, Plus } from 'lucide-react';
 import { cn } from '@/components/ui/Button';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { useTaskStore } from '@/store/taskStore';
@@ -11,6 +11,7 @@ import { deckStats, duePile, pruneSession, rescueHand, RESCUE_SIZE, streak, topU
 import { DeckTile } from '@/components/flashcards/DeckCover';
 import { DeckDetail } from '@/components/flashcards/DeckDetail';
 import { DeckFormModal } from '@/components/flashcards/DeckFormModal';
+import { DuplicatesModal } from '@/components/flashcards/DuplicatesModal';
 import { CardFormModal } from '@/components/flashcards/CardFormModal';
 import { ImportModal } from '@/components/flashcards/ImportModal';
 import { StudyPlayer } from '@/components/flashcards/StudyPlayer';
@@ -67,6 +68,7 @@ export const FlashcardsPage: React.FC = () => {
     const [deckForm, setDeckForm] = useState<{ id: string | null } | null>(null);
     const [cardForm, setCardForm] = useState<{ card: Flashcard | null } | null>(null);
     const [importing, setImporting] = useState<{ deckId: string | null } | null>(null);
+    const [checking, setChecking] = useState(false);
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('');
     const [tagIds, setTagIds] = useState<string[]>([]);
@@ -215,7 +217,8 @@ export const FlashcardsPage: React.FC = () => {
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Your decks · {decks.length}</h3>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                            {cards.length > 1 && <button type="button" className={quietButton} onClick={() => setChecking(true)}><CopyCheck className="h-4 w-4" /> Duplicates</button>}
                             <button type="button" className={quietButton} onClick={() => setImporting({ deckId: null })}><FileUp className="h-4 w-4" /> Import</button>
                             <DuoButton color="green" onClick={() => setDeckForm({ id: null })}><Plus className="h-4 w-4" /> New deck</DuoButton>
                         </div>
@@ -268,6 +271,7 @@ export const FlashcardsPage: React.FC = () => {
             )}
             {cardForm && deck && <CardFormModal deckId={deck.id} card={cardForm.card} onClose={() => setCardForm(null)} />}
             {importing && <ImportModal deckId={importing.deckId} onClose={() => setImporting(null)} onImported={id => { setImporting(null); openDeck(id); }} />}
+            {checking && <DuplicatesModal onClose={() => setChecking(false)} />}
             {playing && <StudyPlayer key={playing.startedAt} session={playing} onClose={() => setPlaying(null)} />}
         </div>
     );
