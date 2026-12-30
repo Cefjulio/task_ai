@@ -70,7 +70,8 @@ export const RichEditor: React.FC<RichEditorProps> = ({ value, onChange, placeho
                     short ? '[&_.ql-editor]:!min-h-0' : '[&_.ql-editor]:!min-h-[96px] [&_.ql-editor]:!text-base'
                 )}
             >
-                <ReactQuill ref={quill} theme="snow" value={value} onChange={onChange} modules={modules} placeholder={placeholder} />
+                {/* Only your own edits count: the editor also rewrites spaces as it opens, which would look like a change */}
+                <ReactQuill ref={quill} theme="snow" value={value} onChange={(html, _delta, source) => { if (source === 'user') onChange(html); }} modules={modules} placeholder={placeholder} />
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-2">
