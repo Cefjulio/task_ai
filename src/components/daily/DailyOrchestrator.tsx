@@ -102,6 +102,7 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
     const toRescue = useFlashcardStore(s => s.cards.filter(c => c.status === 'new' || c.status === 'unknown').length);
     const rescueDone = useFlashcardStore(s => s.stats.rescueDoneOn === today);
     const flashPlaying = useFlashcardStore(s => s.playing);
+    const rescueFinished = useFlashcardStore(s => s.stats.clearedOn?.rescue === today);
     const hasRescue = flashStatus === 'ready' && (toRescue > 0 || rescueDone);
 
     const pending = (rouletteItem && !rouletteDone ? 1 : 0) + (lesson && !lessonDone ? 1 : 0) + (hasRescue && !rescueDone ? 1 : 0);
@@ -187,7 +188,7 @@ export const DailyOrchestrator: React.FC<{ studyOnly?: boolean }> = ({ studyOnly
                     onOpenInBook={openInBook}
                     onSnooze={handleSnooze}
                     onClose={() => setStudyOpen(false)}
-                    rescue={hasRescue ? { cards: Math.min(toRescue, RESCUE_SIZE), done: rescueDone, onStart: startRescue } : null}
+                    rescue={hasRescue ? { cards: Math.min(toRescue, RESCUE_SIZE), done: rescueDone, finished: rescueFinished, onStart: startRescue } : null}
                 />
             ) : null}
         </AnimatePresence>

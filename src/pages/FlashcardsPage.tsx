@@ -7,7 +7,7 @@ import { useTaskStore } from '@/store/taskStore';
 import { useFlashcardStore } from '@/store/flashcardStore';
 import { useNavStore } from '@/store/navStore';
 import type { Flashcard, StudySession } from '@/types/Flashcard';
-import { deckStats, duePile, pruneSession, rescueHand, RESCUE_SIZE, streak } from '@/components/flashcards/flashcardLogic';
+import { deckStats, duePile, pruneSession, rescueHand, RESCUE_SIZE, streak, topUpReview } from '@/components/flashcards/flashcardLogic';
 import { DeckTile } from '@/components/flashcards/DeckCover';
 import { DeckDetail } from '@/components/flashcards/DeckDetail';
 import { DeckFormModal } from '@/components/flashcards/DeckFormModal';
@@ -24,7 +24,8 @@ const unfinished = (key: string): StudySession | null => {
     const { sessions, cards } = useFlashcardStore.getState();
     const saved = sessions[key];
     if (!saved) return null;
-    const session = pruneSession(saved, id => cards.some(c => c.id === id));
+    let session = pruneSession(saved, id => cards.some(c => c.id === id));
+    if (key === 'review') session = topUpReview(session, cards, todayStr(), todayStr(new Date(session.startedAt)));
     return session.done < session.queue.length || session.matchPending ? session : null;
 };
 
@@ -90,6 +91,10 @@ export const FlashcardsPage: React.FC = () => {
             return;
         }
         const state = useFlashcardStore.getState();
+        if (state.stats.clearedOn?.[kind] === todayStr()) {
+            toast('Done for today — new cards tomorrow. 🎉');
+            return;
+        }
         const queue = kind === 'rescue' ? rescueHand(state.decks, state.cards) : duePile(state.cards, todayStr()).map(c => c.id);
         if (queue.length === 0) {
             toast(kind === 'rescue' ? 'Nothing to rescue — you know them all! 🎉' : 'Nothing to review today. 🎉');
@@ -132,6 +137,14 @@ export const FlashcardsPage: React.FC = () => {
     const partials = cards.filter(c => c.status === 'partial').length;
     const rescueSize = Math.min(RESCUE_SIZE, toRescue + partials);
     const due = duePile(cards, today).length;
+    const rescueCleared = stats.clearedOn?.rescue === today;
+    const reviewCleared = stats.clearedOn?.review === today;
+    const DONE_TEXT = 'Done for today — new cards tomorrow';
+    /** What is left of a saved hand, in words. */
+    const leftText = (session: StudySession, tail: string) => {
+        const left = session.queue.length - session.done;
+        return left ? `${left} card${left === 1 ? '' : 's'} left${tail}` : 'Just the memory game left';
+    };
 
     const categories = [...new Set(decks.map(d => d.category).filter(Boolean))].sort();
     const usedTags = tags.filter(t => decks.some(d => d.tags.includes(t.id)));
@@ -184,18 +197,18 @@ export const FlashcardsPage: React.FC = () => {
                             color="red"
                             emoji="🛟"
                             title="Rescue Deck"
-                            text={resumeRescue ? `${resumeRescue.queue.length - resumeRescue.done} cards left in your hand` : rescueSize ? `${rescueSize} cards you don’t know yet, from all your decks` : 'Nothing to rescue right now'}
-                            action={resumeRescue ? 'Continue' : 'Play'}
-                            disabled={!resumeRescue && rescueSize === 0}
+                            text={resumeRescue ? leftText(resumeRescue, ' in your hand') : rescueCleared ? DONE_TEXT : rescueSize ? `${rescueSize} cards you don’t know yet, from all your decks` : 'Nothing to rescue right now'}
+                            action={resumeRescue ? 'Continue' : rescueCleared ? 'Done ✓' : 'Play'}
+                            disabled={!resumeRescue && (rescueCleared || rescueSize === 0)}
                             onClick={() => startSpecial('rescue')}
                         />
                         <SpecialTile
                             color="purple"
                             emoji="⏰"
                             title="Review due today"
-                            text={resumeReview ? `${resumeReview.queue.length - resumeReview.done} cards left` : due ? `${due} card${due === 1 ? '' : 's'} you might be forgetting` : 'All caught up'}
-                            action={resumeReview ? 'Continue' : 'Play'}
-                            disabled={!resumeReview && due === 0}
+                            text={resumeReview ? leftText(resumeReview, '') : reviewCleared ? DONE_TEXT : due ? `${due} card${due === 1 ? '' : 's'} you might be forgetting` : 'All caught up'}
+                            action={resumeReview ? 'Continue' : reviewCleared ? 'Done ✓' : 'Play'}
+                            disabled={!resumeReview && (reviewCleared || due === 0)}
                             onClick={() => startSpecial('review')}
                         />
                     </div>

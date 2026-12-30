@@ -177,6 +177,10 @@ export const StudyPlayer: React.FC<{ session: StudySession; onClose: () => void 
                 flashFx.finished();
             } else setPhase('match');
         }
+        // The whole hand is answered: no new one until tomorrow
+        if ((next.key === 'rescue' || next.key === 'review') && next.done >= next.queue.length) {
+            useFlashcardStore.getState().clearForToday(next.key);
+        }
         setSession(next);
         persist(next);
     };
