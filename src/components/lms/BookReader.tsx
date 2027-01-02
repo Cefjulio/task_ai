@@ -16,6 +16,7 @@ import { BookContents } from './BookContents';
 import { BookMap } from './BookMap';
 import { LessonFormModal } from './LessonFormModal';
 import { PAGE_HEIGHT_CLASS } from './bookStyles';
+import { FolderPath } from '@/components/folders/FolderPath';
 import {
     ArrowLeft, ChevronLeft, ChevronRight, Pencil, Trash2, Plus, LayoutGrid,
     Bookmark, BookmarkCheck, Volume2, VolumeX, Sparkles, Pin, PinOff,
@@ -612,6 +613,8 @@ export const BookReader: React.FC<BookReaderProps> = ({
                                 {course.category && (
                                     <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] opacity-70">{course.category}</p>
                                 )}
+                                {/* Stays in view on every page of the book */}
+                                <FolderPath kind="books" itemId={course.id} className="mt-0.5" />
                             </div>
                         </div>
                         <button onClick={handleAddLesson} className={cn(pillButton, 'shrink-0')}>

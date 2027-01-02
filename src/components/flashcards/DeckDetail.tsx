@@ -6,6 +6,7 @@ import { useFlashcardStore } from '@/store/flashcardStore';
 import type { CardMark, Deck, Flashcard, StudyFilter, StudySession } from '@/types/Flashcard';
 import { deckStats, poolFor, pruneSession, shuffle } from './flashcardLogic';
 import { CoverArt, StatChips } from './DeckCover';
+import { FolderPath } from '@/components/folders/FolderPath';
 import { flashFx } from './fx';
 import { DuoButton, Rich, colorOf, firstImage, isBlank, plainText, quietButton, useBackToClose } from './ui';
 
@@ -127,6 +128,7 @@ export const DeckDetail: React.FC<DeckDetailProps> = ({ deck, onBack, onEditDeck
                     </CoverArt>
                     <div className="space-y-2 p-4">
                         <Rich html={deck.title} className="!text-xl font-black text-slate-900 dark:text-white" />
+                        <FolderPath kind="decks" itemId={deck.id} className="text-slate-400" />
                         {!isBlank(deck.description) && <Rich html={deck.description} className="!text-sm text-slate-500 dark:text-slate-400" />}
                         <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wider" style={{ backgroundColor: color.soft, color: color.shade }}>{deck.category || 'No category'}</span>
