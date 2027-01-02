@@ -11,6 +11,7 @@ import { rotateFx } from '@/utils/readingFx';
 import { cn } from '@/components/ui/Button';
 import { ReadingSet, relativeDays, shortTitle } from './readingQueue';
 import { useReadingPin } from './useReadingPin';
+import { FolderPath } from '@/components/folders/FolderPath';
 
 interface ReadingAreaProps {
     reading: ReadingSet;
@@ -128,6 +129,7 @@ const ReadingCard: React.FC<{
                             {course.category}
                         </p>
                     )}
+                    <FolderPath kind="books" itemId={course.id} className="mt-1 text-slate-400" />
                 </div>
             </div>
 

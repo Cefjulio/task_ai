@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/components/ui/Button';
 import type { Deck } from '@/types/Flashcard';
+import { FolderPath } from '@/components/folders/FolderPath';
 import type { DeckStats } from './flashcardLogic';
 import { Rich, colorOf } from './ui';
 
@@ -39,11 +40,8 @@ export const CoverArt: React.FC<{ deck: Deck; stats: DeckStats; className?: stri
 export const DeckTile: React.FC<{ deck: Deck; stats: DeckStats; onOpen: () => void }> = ({ deck, stats, onOpen }) => {
     const color = colorOf(deck.color);
     return (
-        <button
-            type="button"
-            onClick={onOpen}
-            className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border-2 border-b-[6px] border-slate-200 bg-white text-left transition-transform hover:-translate-y-1 active:translate-y-0.5 active:border-b-2 dark:border-slate-700 dark:bg-slate-900"
-        >
+        <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border-2 border-b-[6px] border-slate-200 bg-white transition-transform hover:-translate-y-1 dark:border-slate-700 dark:bg-slate-900">
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col text-left">
             <CoverArt deck={deck} stats={stats} className="aspect-[4/3] w-full">
                 <StatChips stats={stats} className="absolute inset-x-2 bottom-2" />
             </CoverArt>
@@ -55,5 +53,8 @@ export const DeckTile: React.FC<{ deck: Deck; stats: DeckStats; onOpen: () => vo
                 <p className="text-[11px] font-bold text-slate-400">{stats.total} card{stats.total === 1 ? '' : 's'}</p>
             </div>
         </button>
+        {/* A button of its own: it moves the deck instead of opening it */}
+        <FolderPath kind="decks" itemId={deck.id} compact className="px-3 pb-2.5 text-slate-400" />
+        </div>
     );
 };

@@ -13,12 +13,15 @@ import { useReadingPin } from '@/components/lms/useReadingPin';
 import { CourseFormModal } from '@/components/lms/CourseFormModal';
 import { BookReader } from '@/components/lms/BookReader';
 import { SHELF_PLANK_CLASS } from '@/components/lms/bookStyles';
+import { FolderView, ViewToggle, useShelfView } from '@/components/folders/FolderView';
+import { FolderPickerHost } from '@/components/folders/FolderModals';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { GraduationCap, Plus } from 'lucide-react';
 
 export const LmsPage: React.FC = () => {
     const { courses, lessons, deleteCourse } = useLmsStore();
     const togglePin = useReadingPin();
+    const [view, setView] = useShelfView('books');
 
     const [searchQuery, setSearchQuery] = useState('');
     const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -41,15 +44,15 @@ export const LmsPage: React.FC = () => {
         [courses]
     );
 
-    // Reading area = pinned books + one automatic pick; the shelf below holds everything else
+    // Reading area = pinned books + one automatic pick. The shelf still holds every book, with those marked
     const reading = useMemo(() => buildReadingSet(courses, lessons), [courses, lessons]);
     const readingIds = useMemo(
-        () => new Set([...reading.pinned.map(c => c.id), ...(reading.auto ? [reading.auto.id] : [])]),
+        () => new Map<string, 'pinned' | 'auto'>([...reading.pinned.map(c => [c.id, 'pinned'] as const), ...(reading.auto ? [[reading.auto.id, 'auto'] as const] : [])]),
         [reading]
     );
 
     const filteredCourses = useMemo(() => {
-        let list = courses.filter(c => !readingIds.has(c.id));
+        let list = courses;
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             list = list.filter(c => c.title.toLowerCase().includes(q));
@@ -58,7 +61,7 @@ export const LmsPage: React.FC = () => {
             list = list.filter(c => c.category === categoryFilter);
         }
         return [...list].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    }, [courses, readingIds, searchQuery, categoryFilter]);
+    }, [courses, searchQuery, categoryFilter]);
 
     const continueLearning = useMemo(() => {
         const inProgress = lessons
@@ -70,9 +73,6 @@ export const LmsPage: React.FC = () => {
         if (!course) return null;
         return { lesson, course };
     }, [lessons, courses]);
-
-    // No filters active and the shelf is empty only because everything is on the Reading desk
-    const allOnDesk = courses.length > 0 && readingIds.size === courses.length && !searchQuery.trim() && !categoryFilter;
 
     const selectedCourse = selectedCourseId ? courses.find(c => c.id === selectedCourseId) : null;
 
@@ -113,9 +113,22 @@ export const LmsPage: React.FC = () => {
         }
     };
 
+    const cover = (course: Course) => (
+        <BookCover
+            course={course}
+            lessons={lessons.filter(l => l.courseId === course.id)}
+            reading={readingIds.get(course.id)}
+            onOpen={handleOpenCourse}
+            onEdit={handleEditCourse}
+            onDelete={handleDeleteCourse}
+            onTogglePin={togglePin}
+        />
+    );
+
     if (selectedCourse) {
         return (
             <>
+                <FolderPickerHost kind="books" />
                 <BookReader
                     key={selectedCourse.id}
                     course={selectedCourse}
@@ -165,6 +178,7 @@ export const LmsPage: React.FC = () => {
                     placeholder="Search courses…"
                     className="md:max-w-sm"
                 />
+                {courses.length > 0 && <div className="flex justify-end md:ml-auto"><ViewToggle view={view} onChange={setView} /></div>}
                 <button
                     onClick={handleCreateCourse}
                     className="hidden md:flex items-center gap-2 bg-violet-500 hover:bg-violet-600 text-white text-xs font-extrabold uppercase tracking-wider px-4 py-2.5 rounded-2xl border-b-4 border-violet-700 shadow-lg shadow-violet-500/30 active:border-b-2 active:translate-y-0.5 transition-all shrink-0"
@@ -202,24 +216,26 @@ export const LmsPage: React.FC = () => {
                 </div>
             )}
 
-            {filteredCourses.length === 0 ? (
+            {view === 'folders' && courses.length > 0 ? (
+                <FolderView
+                    kind="books"
+                    items={filteredCourses.map(course => ({ id: course.id, name: course.title, category: course.category, course }))}
+                    render={item => cover(item.course)}
+                    filtering={!!searchQuery.trim() || !!categoryFilter}
+                    itemClass="w-[170px] sm:w-[200px]"
+                />
+            ) : filteredCourses.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-24 text-center">
                     <div className="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-6">
                         <GraduationCap className="w-10 h-10 text-slate-400" />
                     </div>
                     <h3 className="text-xl font-bold text-slate-700 dark:text-slate-300 mb-2">
-                        {courses.length === 0
-                            ? 'No courses yet'
-                            : allOnDesk
-                                ? 'Every book is in your Reading area'
-                                : 'No courses found'}
+                        {courses.length === 0 ? 'No courses yet' : 'No courses found'}
                     </h3>
                     <p className="text-slate-500 max-w-md mb-6">
                         {courses.length === 0
                             ? 'Create your first course, then add lessons with embedded Notebook LM resources.'
-                            : allOnDesk
-                                ? 'Nothing is left on the shelf — unpin a book to send it back.'
-                                : 'Try adjusting your search or category filter.'}
+                            : 'Try adjusting your search or category filter.'}
                     </p>
                     {courses.length === 0 && (
                         <button
@@ -245,14 +261,7 @@ export const LmsPage: React.FC = () => {
                                     exit={{ opacity: 0, y: 14 }}
                                     transition={{ duration: 0.25, delay: index * 0.04 }}
                                 >
-                                    <BookCover
-                                        course={course}
-                                        lessons={lessons.filter(l => l.courseId === course.id)}
-                                        onOpen={handleOpenCourse}
-                                        onEdit={handleEditCourse}
-                                        onDelete={handleDeleteCourse}
-                                        onTogglePin={togglePin}
-                                    />
+                                    {cover(course)}
                                 </motion.div>
                             ))}
                         </AnimatePresence>
@@ -263,6 +272,8 @@ export const LmsPage: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <FolderPickerHost kind="books" />
 
             {/* Mobile FAB */}
             <button

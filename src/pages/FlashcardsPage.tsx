@@ -15,6 +15,8 @@ import { DuplicatesModal } from '@/components/flashcards/DuplicatesModal';
 import { CardFormModal } from '@/components/flashcards/CardFormModal';
 import { ImportModal } from '@/components/flashcards/ImportModal';
 import { StudyPlayer } from '@/components/flashcards/StudyPlayer';
+import { FolderView, ViewToggle, useShelfView } from '@/components/folders/FolderView';
+import { FolderPickerHost } from '@/components/folders/FolderModals';
 import { DuoButton, colorOf, plainText, quietButton } from '@/components/flashcards/ui';
 import { todayStr } from '@/utils/dailyLogic';
 
@@ -68,6 +70,7 @@ export const FlashcardsPage: React.FC = () => {
     const [deckForm, setDeckForm] = useState<{ id: string | null } | null>(null);
     const [cardForm, setCardForm] = useState<{ card: Flashcard | null } | null>(null);
     const [importing, setImporting] = useState<{ deckId: string | null } | null>(null);
+    const [view, setView] = useShelfView('decks');
     const [checking, setChecking] = useState(false);
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('');
@@ -226,7 +229,10 @@ export const FlashcardsPage: React.FC = () => {
 
                     {decks.length > 0 && (
                         <div className="space-y-2">
-                            <SearchInput value={query} onChange={setQuery} placeholder="Search decks…" />
+                            <div className="flex items-center gap-2">
+                                <div className="min-w-0 flex-1"><SearchInput value={query} onChange={setQuery} placeholder="Search decks…" /></div>
+                                <ViewToggle view={view} onChange={setView} />
+                            </div>
                             {categories.length > 0 && (
                                 <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1" aria-label="Filter by category">
                                     <button type="button" className={chip(!category)} onClick={() => setCategory('')}>All categories</button>
@@ -249,7 +255,20 @@ export const FlashcardsPage: React.FC = () => {
                         </div>
                     )}
 
-                    {visible.length === 0 ? (
+                    {view === 'folders' && decks.length > 0 ? (
+                        <FolderView
+                            kind="decks"
+                            items={visible.map(d => ({ id: d.id, name: plainText(d.title), category: d.category, deck: d }))}
+                            render={item => (
+                                <div className="h-full px-1.5 pb-4 pt-1">
+                                    <DeckTile deck={item.deck} stats={deckStats(cards.filter(c => c.deckId === item.id))} onOpen={() => openDeck(item.id)} />
+                                </div>
+                            )}
+                            filtering={!!query || !!category || tagIds.length > 0}
+                            itemClass="w-[158px] sm:w-[190px]"
+                            plank
+                        />
+                    ) : visible.length === 0 ? (
                         <div className="rounded-3xl border-2 border-dashed border-slate-200 p-10 text-center dark:border-slate-800">
                             <p className="text-5xl" aria-hidden>🃏</p>
                             <p className="mt-3 text-sm font-bold text-slate-400">{decks.length ? 'No deck matches those filters.' : 'No decks yet. Make your first one, or use Import to bring in a CSV file or picture pairs.'}</p>
@@ -261,6 +280,8 @@ export const FlashcardsPage: React.FC = () => {
                     )}
                 </>
             )}
+
+            <FolderPickerHost kind="decks" />
 
             {deckForm && (
                 <DeckFormModal
